@@ -1,0 +1,18 @@
+{
+  "name": "Spanish from zero",
+  "short_name": "Spanish",
+  "description": "Learn Spanish from the first sound to telling a story: 24 lessons, 23 everyday categories and daily review.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2447c6",
+  "theme_color": "#eef1fa",
+  "lang": "en",
+  "categories": ["education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
