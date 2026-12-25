@@ -223,3 +223,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}button,a,summary,label,
 .mode>span b,.mode>span small{display:block}.mode>span small{margin-top:3px}
 /* the first practice card, and a card left alone on the last row, lie on their side */
 @media(max-width:679.9px){.mode.main,.mode:last-child:nth-child(even){grid-column:1/-1;flex-direction:row;align-items:center;gap:16px}.mode.main .pic,.mode:last-child:nth-child(even) .pic{width:calc(46% + 6px);margin:-6px 0 -6px -6px}.mode.main b{font-size:20px}}
+/* ---------- installed on an iPhone (html.app) ----------
+   iOS 26 and later blur whatever sits under the status bar unless a solid, full-width pinned element is there, so the header is one plain colour and the page background starts from it.
+   iOS can also open the app one status bar too short when a page is shorter than the screen: the root is kept full height, and the background fades to the page colour at the bottom so no edge can show. */
+html.app{--bar:light-dark(#d3defd,#121a3c);min-height:min(100vh,calc(100dvh + env(safe-area-inset-top,0px)))}
+html.app #top,html.app #top.on{background:var(--bar);-webkit-backdrop-filter:none;backdrop-filter:none;transition:box-shadow .25s}
+html.app #top{box-shadow:none}html.app #top.on{box-shadow:0 1px 0 var(--line)}
+html.app body::before{background:linear-gradient(to top,var(--bg),transparent 150px),linear-gradient(var(--bar) calc(env(safe-area-inset-top,0px) + 60px),transparent calc(env(safe-area-inset-top,0px) + 300px)),radial-gradient(60vmax 50vmax at 8% 4%,light-dark(#b9ccff,#1c2f7d),transparent 70%),radial-gradient(50vmax 46vmax at 100% 34%,light-dark(#ffe3a3,#54390f),transparent 70%),radial-gradient(60vmax 44vmax at 30% 88%,light-dark(#ffd0ba,#4d2416),transparent 70%),var(--bg)}
+html.app #splash{background-color:var(--v1)}
