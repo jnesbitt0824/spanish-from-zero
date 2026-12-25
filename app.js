@@ -131,7 +131,7 @@ const recorded = () => !!idx && !chosen;
 const pack = (who, g) => { const k = who + '/' + g; if (!packs.has(k)) { const p = fetch('audio/' + idx.files[who][g][0]).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }); packs.set(k, p); p.catch(() => packs.delete(k)); } return packs.get(k); };
 const clip = async (text, who) => {
   const w = where.get(text); if (!w) return null; const [g, n, two] = w, i = n + (two && S.set.voice === 'es-MX' ? 1 : 0);
-  for (const s of [who, other(who)]) { const lens = idx.files[s][g][1]; if (!lens[i]) continue; try { const b = await pack(s, g), at = lens.slice(0, i).reduce((x, y) => x + y, 0); return new Blob([b.slice(at, at + lens[i])], { type: 'audio/mpeg' }); } catch (e) {} }
+  for (const s of [who, other(who)]) { const lens = idx.files[s][g][1]; if (!lens[i]) continue; try { const b = await pack(s, g), all = lens.reduce((x, y) => x + y, 0), at = b.byteLength - all + lens.slice(0, i).reduce((x, y) => x + y, 0); /* counted from the end: storage can add an information tag in front of the audio */ return new Blob([b.slice(at, at + lens[i])], { type: 'audio/mpeg' }); } catch (e) {} }
   return null;
 };
 /* ---------- updates of the installed web app: look for one at every return to the app, and reload once nothing is in progress ---------- */
@@ -431,7 +431,7 @@ const weekTasks = w => [
   ...w.topics.map(t => { const n = Math.min(15, S.topics[t] || 0); return [n >= 15, `Practise ${esc(topic(t).title.toLowerCase())}`, 'topic:' + t, `${n}/15 right`]; }),
   ...(w.extra ? [w.extra[0] === 't' ? [(S.tests[w.extra[1]] || 0) >= 80, `Pass the stage ${w.extra[1]} test`, 'test:' + w.extra[1], S.tests[w.extra[1]] ? S.tests[w.extra[1]] + '%' : ''] : [(S.drills[w.extra] || 0) >= 12, `Score 12 in ${DRILL[w.extra].name}`, 'drill:' + w.extra, `best ${S.drills[w.extra] || 0}`]] : [])
 ];
-const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.5.1';
+const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.5.2';
 /* on an iPhone, outside the installed app: how to put it on the Home Screen */
 const installCard = () => { let off = false; try { off = localStorage.getItem('spanish_zero_install') === 'off'; } catch (e) {} return IOS && !INSTALLED && !window.claude && !off ? `<aside class="install"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><div><b>Put this on your Home Screen</b><p>Tap Share ${ic('share')}, then Add to Home Screen. Do it before you start, because the app keeps its own progress.</p></div><button class="x" data-a="noinstall" aria-label="Hide this">${ic('x')}</button></aside>` : ''; };
 const pages = {
