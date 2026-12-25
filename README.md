@@ -16,7 +16,9 @@ A learn-Spanish app for complete beginners. It installs on an iPhone from Safari
 
 Add it before you start learning: the Home Screen app and Safari keep separate progress. Progress stays on that device.
 
-It needs iOS 17.5 or later. Speech uses the Spanish voices on the device. For better ones, look for Voices under Accessibility > Spoken Content (or Read & Speak) in the iPhone's Settings.
+It needs iOS 17.5 or later. Two recorded Spanish voices, Dora and Alex, sound the same on every device, each with a Spain and a Latin America accent. Audio you have played works offline. To save all of it, open More > Settings and choose Download.
+
+The recordings were made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), a speech model released under the Apache 2.0 licence. They are computer-generated voices, not real people.
 
 ## Host it on GitHub Pages
 

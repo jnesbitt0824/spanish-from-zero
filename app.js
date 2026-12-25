@@ -32,9 +32,9 @@ const WEEKS = [
 
 /* ---------- saved progress ---------- */
 const KEY = 'spanish_zero_v1';
-const fresh = () => ({ v: 1, epoch: 0, items: {}, lessons: {}, tests: {}, topics: {}, drills: {}, days: {}, skills: {}, set: { voice: 'es-MX', rate: .9, vos: true, goal: 20, auto: true, splash: 'open', sky: 'auto', tap: true, word: true }, setAt: 0 });
+const fresh = () => ({ v: 1, epoch: 0, items: {}, lessons: {}, tests: {}, topics: {}, drills: {}, days: {}, skills: {}, set: { voice: 'es-ES', speaker: 'dora', audio: 1, rate: .9, vos: true, goal: 20, auto: true, splash: 'open', sky: 'auto', tap: true, word: true }, setAt: 0 });
 let S = fresh();
-const adopt = o => { const f = fresh(); return o && typeof o === 'object' ? { ...f, ...o, set: { ...f.set, ...o.set } } : f; };
+const adopt = o => { const f = fresh(); if (!o || typeof o !== 'object') return f; const s = { ...f.set, ...o.set }; /* saved before the app had its own voices: start on the new default accent */ if (o.set && !o.set.audio) s.voice = f.set.voice; return { ...f, ...o, set: s }; };
 try { S = adopt(JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
 const maxMap = (a, b) => { const o = { ...a }; for (const k in b) o[k] = Math.max(o[k] || 0, b[k]); return o; };
 /* Joining two devices: for each item the latest answer wins, and best scores and counts are kept. */
@@ -44,7 +44,7 @@ const merge = (a, b) => {
   o.items = { ...a.items }; for (const k in b.items) if (!o.items[k] || b.items[k][2] > o.items[k][2]) o.items[k] = b.items[k];
   for (const k of ['lessons', 'tests', 'topics', 'drills', 'days']) o[k] = maxMap(a[k], b[k]);
   o.skills = { ...a.skills }; for (const k in b.skills) if ((b.skills[k] || '').length > (a.skills[k] || '').length) o.skills[k] = b.skills[k];
-  if (late) { o.set = { ...o.set, ...b.set }; o.setAt = b.setAt; }
+  if (late) { o.set = adopt(b).set; o.setAt = b.setAt; }
   return o;
 };
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), INSTALLED = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches;
@@ -77,7 +77,7 @@ const connect = async () => {
     if (!ready) { ready = true; sync = 'on'; dirty = far ? JSON.stringify(merge(far, S)) !== JSON.stringify(adopt(far)) : Object.keys(S.days).length > 0; push(); }
   }, () => { sync = 'error'; ready = false; });
 };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) return; push(); /* iPhones cut speech off in the background, so stop cleanly */ if (IOS && pl?.on) pausePl(); else if (IOS) hush(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; push(); /* iPhones stop web audio in the background, so pause cleanly */ if (IOS && pl?.on) pausePl(); else if (IOS) hush(); });
 
 const GAP = [0, 1, 3, 7, 14, 30];
 const grade = (id, ok, skill) => {
@@ -114,14 +114,38 @@ const loadVoices = () => { voices = (synth?.getVoices() || []).filter(v => /^es\
 if (synth) { loadVoices(); try { synth.addEventListener('voiceschanged', loadVoices); } catch (e) {} }
 const LAT = /es[-_](MX|US|419|CO|AR|CL|PE)/i;
 const ranked = () => { const lat = S.set.voice === 'es-MX'; return [...voices].sort((a, b) => sc(b) - sc(a)); function sc(v) { return (LAT.test(v.lang) === lat ? 4 : 0) + (/natural|premium|enhanced|google|online/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1); } };
-/* The chosen voice belongs to this device, since other devices have other voices. '' = automatic, 'dev:<voiceURI>', or 'claude:<voice>'. */
-const VKEY = 'spanish_zero_voice'; let chosen = ''; try { chosen = localStorage.getItem(VKEY) || ''; } catch (e) {}
+/* '' = the app's own recorded voice, the same on every device (S.set.speaker). Otherwise a voice only this device has: 'dev:<voiceURI>', or 'claude:<voice>'. */
+const VKEY = 'spanish_zero_voice2'; let chosen = ''; try { chosen = localStorage.getItem(VKEY) || ''; } catch (e) {}
 const CLAUDE_VOICES = ['buttery', 'airy', 'glassy', 'rounded'];
 const place = l => { const c = (l.split(/[-_]/).find((x, i) => i && /^([A-Z]{2}|419)$/i.test(x)) || '').toUpperCase(); if (!c) return 'Spanish'; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c); } catch (e) { return c; } };
 const cast = who => { const r = ranked(), mine = voices.find(v => 'dev:' + v.voiceURI === chosen), a = mine || r[0]; if (who !== 'B') return [a, 1]; const b = r.find(v => v !== a && (!mine || v.lang === a.lang)); return [b || a, b ? 1 : .8]; };
 const clean = s => s.replace(/\*\*/g, '').replace(/\([^)]*\)/g, '').replace(/(\p{L})-(?=\p{L})/gu, '$1').replace(/\s*\/\s*/g, ', ').replace(/_+/g, ' ').replace(/^(\p{Lu}{2,}|\p{Ll}+\p{Lu}{2,})\p{L}*$/u, m => m.toLowerCase()).trim();
 const noVoice = () => { if (!told) { told = true; toast('No Spanish voice is available on this device, so audio is off.'); } return false; };
 let seq = 0;
+/* ---------- recorded voices: audio/index.json lists the clips, audio/*.mp3 holds one group of clips each ---------- */
+const SPEAKERS = { dora: ['Dora', 'Woman'], alex: ['Alex', 'Man'] }, other = s => s === 'dora' ? 'alex' : 'dora';
+const au = new Audio(), packs = new Map(), where = new Map(); let auStop = null, idx = null;
+try { au.preservesPitch = au.webkitPreservesPitch = true; if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: 'Spanish from zero', artist: 'Omighty AI' }); } catch (e) {}
+const idxReady = fetch('audio/index.json').then(r => { if (!r.ok) throw r.status; return r.json(); }).then(d => { for (const g in d.groups) { let n = 0; for (const [t, two] of d.groups[g]) { where.set(t, [g, n, two]); n += 1 + two; } } idx = d; }).catch(() => {});
+const recorded = () => !!idx && !chosen;
+const pack = (who, g) => { const k = who + '/' + g; if (!packs.has(k)) { const p = fetch('audio/' + idx.files[who][g][0]).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }); packs.set(k, p); p.catch(() => packs.delete(k)); } return packs.get(k); };
+const clip = async (text, who) => {
+  const w = where.get(text); if (!w) return null; const [g, n, two] = w, i = n + (two && S.set.voice === 'es-MX' ? 1 : 0);
+  for (const s of [who, other(who)]) { const lens = idx.files[s][g][1]; if (!lens[i]) continue; try { const b = await pack(s, g), at = lens.slice(0, i).reduce((x, y) => x + y, 0); return new Blob([b.slice(at, at + lens[i])], { type: 'audio/mpeg' }); } catch (e) {} }
+  return null;
+};
+const packMB = () => Math.round(Object.values(idx.files[S.set.speaker]).reduce((n, f) => n + f[1].reduce((x, y) => x + y, 0), 0) / 1e6);
+/* tells Settings whether this device already holds every recording for the current voice */
+const audioSaved = async () => { await idxReady; if (!idx || !$('#dl')) return; const have = new Set((await (await caches.open('spanish-audio')).keys()).map(r => r.url.split('/').pop())), l = $('#dlline'), b = $('#dl'); if (b && !b.disabled && Object.values(idx.files[S.set.speaker]).every(f => have.has(f[0]))) { l.textContent = `${SPEAKERS[S.set.speaker][0]}'s audio is saved, so it works offline.`; b.textContent = 'Saved'; b.disabled = true; } };
+const speaker = who => who === 'B' ? other(S.set.speaker) : S.set.speaker;
+const fetchFor = texts => { if (!recorded()) return; const seen = new Set(); for (const [t, who] of texts) { const w = where.get(clean(t)); if (w) seen.add(speaker(who) + '/' + w[0]); } [...seen].slice(0, 4).forEach(k => pack(...k.split('/')).catch(() => {})); };
+/* iPhones only let a sound start later if this same player was started by a tap */
+const wake = () => { removeEventListener('click', wake, true); if (auStop) return; au.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA='; au.play()?.catch(() => {}); };
+addEventListener('click', wake, true);
+const playClip = (blob, rate) => new Promise(done => {
+  const url = URL.createObjectURL(blob), end = ok => { if (auStop !== end) return; auStop = null; au.onended = au.onerror = null; au.pause(); URL.revokeObjectURL(url); done(ok); };
+  auStop = end; au.src = url; au.defaultPlaybackRate = au.playbackRate = rate; au.onended = () => end(true); au.onerror = () => end(false); au.play().catch(() => end(false));
+});
 const useClaude = () => !synth || (synth.getVoices().length > 0 && !voices.length) || (!!tts && chosen.startsWith('claude:'));
 const say = (text, { slow = false, who = 'A' } = {}) => new Promise(done => {
   text = clean(text); const my = ++seq, rate = S.set.rate * (slow ? .7 : 1);
@@ -131,14 +155,18 @@ const say = (text, { slow = false, who = 'A' } = {}) => new Promise(done => {
     if (chosen.startsWith('claude:') && c >= 0) o.voice = CLAUDE_VOICES[who === 'B' ? (c + 1) % 4 : c];
     tts.speak(text, { ...o, language: S.set.voice }).catch(e => { if (e?.code === 'invalid_argument') return tts.speak(text, o); throw e; }).then(() => done(true), () => done(false));
   };
-  synth?.cancel();
+  const viaDevice = () => {
   if (useClaude()) return viaClaude();
   const u = new SpeechSynthesisUtterance(text), [v, pitch] = cast(who);
   u.lang = v ? v.lang : S.set.voice; if (v) u.voice = v; u.rate = rate; u.pitch = pitch;
   u.onend = () => done(true); u.onerror = e => /cancel|interrupt/.test(e.error) || my !== seq ? done(false) : viaClaude();
   say.u = u; /* keep a reference, or some browsers drop the end event */ synth.speak(u);
+  };
+  synth?.cancel(); auStop?.(false);
+  if (chosen) return viaDevice();
+  idxReady.then(() => idx ? clip(text, speaker(who)) : null).then(b => { if (my !== seq) return done(false); if (b) playClip(b, rate).then(done); else viaDevice(); });
 });
-const hush = () => { seq++; try { synth?.cancel(); tts?.stop()?.catch?.(() => {}); } catch (e) {} };
+const hush = () => { seq++; auStop?.(false); try { synth?.cancel(); tts?.stop()?.catch?.(() => {}); } catch (e) {} };
 /* Voice menu: opened by press and hold, right-click, or the Settings row */
 let menuText = '';
 const voiceMenu = text => {
@@ -148,14 +176,12 @@ const voiceMenu = text => {
   const dev = ranked(), short = v => v.name.replace(/^(Microsoft|Google|Apple)\s+/i, '').replace(/\s+(Online|Desktop|\(Natural\)).*$/i, '').replace(/\s+-\s+.*$/, '').replace(/\s*\(.*$/, '').replace(/^espa.ol.*/i, 'Google') || v.name;
   $('#sheet').innerHTML = `<div class="grab"></div><div class="row sp" style="flex-wrap:nowrap"><h2 id="sheet-t">Voice and accent</h2><button class="x" data-a="shut" aria-label="Close">${ic('x')}</button></div><p class="m sm" lang="es" style="margin:2px 0 14px">${esc(menuText.length > 70 ? menuText.slice(0, 70) + '…' : menuText)}</p>
   <div class="seg" role="group" aria-label="Speed">${[[.7, 'Slow'], [.9, 'Relaxed'], [1, 'Normal']].map(([v, n]) => `<button aria-pressed="${S.set.rate === v}" data-a="pace:${v}">${n}</button>`).join('')}</div>
-  <div role="radiogroup" aria-label="Accent"><h3>Accent</h3><div class="group">${row('es-MX', 'Latin America', 'c and z sound like s', lat)}${row('es-ES', 'Spain', 'c and z sound like th', !lat)}</div></div>
-  <div role="radiogroup" aria-label="Voice"><h3>Voice</h3><div class="group">${row('auto', 'Automatic', 'Best match for the accent', !chosen)}</div>
-  ${dev.length ? `<h3>Voices on this device</h3><div class="group">${dev.map(v => row('dev:' + v.voiceURI, place(v.lang), short(v), chosen === 'dev:' + v.voiceURI)).join('')}</div>` : ''}
-  ${tts ? `<h3>Claude voices</h3><div class="group">${CLAUDE_VOICES.map(v => row('claude:' + v, v[0].toUpperCase() + v.slice(1), 'Follows the accent above where Claude has it', chosen === 'claude:' + v)).join('')}</div>` : ''}</div>
-  ${dev.length ? '' : `<p class="m sm" style="margin-top:14px">This device has no Spanish voices installed, so ${tts ? 'Claude voices are used and the two accents may sound the same' : 'there is no audio'}. On Windows you can add them under Settings, Time and language, Speech.</p>`}`;
+  <div role="radiogroup" aria-label="Voice"><h3>Voice, the same on all your devices</h3><div class="group">${Object.entries(SPEAKERS).map(([k, [n, d]]) => row('app:' + k, n, d, !chosen && S.set.speaker === k)).join('')}</div></div>
+  <div role="radiogroup" aria-label="Accent"><h3>Accent</h3><div class="group">${row('es-ES', 'Spain', 'c and z sound like th', !lat)}${row('es-MX', 'Latin America', 'c and z sound like s', lat)}</div></div>
+  ${dev.length || tts ? `<details class="others" ${chosen ? 'open' : ''}><summary><span></span><span>Other voices, on this device only</span></summary><div role="radiogroup" aria-label="Other voices">${dev.length ? `<div class="group">${dev.map(v => row('dev:' + v.voiceURI, place(v.lang), short(v), chosen === 'dev:' + v.voiceURI)).join('')}</div>` : ''}${tts ? `<h3>Claude voices</h3><div class="group">${CLAUDE_VOICES.map(v => row('claude:' + v, v[0].toUpperCase() + v.slice(1), 'Follows the accent above where Claude has it', chosen === 'claude:' + v)).join('')}</div>` : ''}</div></details>` : ''}`;
   const d = $('#sheet'); if (!d.open) { d.showModal(); d.scrollTop = 0; }
 };
-const voiceName = () => { const v = voices.find(v => 'dev:' + v.voiceURI === chosen); return v ? `${place(v.lang)}, ${v.name}` : chosen.startsWith('claude:') ? `Claude ${chosen.slice(7)}, ${S.set.voice === 'es-MX' ? 'Latin America' : 'Spain'}` : S.set.voice === 'es-MX' ? 'Latin America, automatic' : 'Spain, automatic'; };
+const voiceName = () => { const v = voices.find(v => 'dev:' + v.voiceURI === chosen); return v ? `${place(v.lang)}, ${v.name}` : chosen.startsWith('claude:') ? `Claude ${chosen.slice(7)}, ${S.set.voice === 'es-MX' ? 'Latin America' : 'Spain'}` : `${SPEAKERS[S.set.speaker][0]}, ${S.set.voice === 'es-MX' ? 'Latin America' : 'Spain'}`; };
 const sayBtn = (es, who = '') => `<button class="say" data-a="say" data-t="${esc(es)}" data-w="${who}" aria-label="Hear: ${esc(es)}" title="Hold or right-click to change the voice">${ic('say')}</button>`;
 
 /* ---------- floating player ----------
@@ -172,12 +198,13 @@ const failPl = why => { if (!pl) return; pl.on = false; pl.tok = null; drawPl();
 const playPl = async from => {
   const p = pl, my = p.tok = {}, live = () => pl === p && p.tok === my; hush();
   p.i = from; p.on = true; p.done = false; p.n = ++plRuns; drawPl(true);
+  if (!chosen) { await idxReady; if (!live()) return; fetchFor(p.items.map(x => [x.es, x.who])); }
   while (live()) {
     const x = p.items[p.i];
     if (!x) { if (plSet.loop) { p.i = 0; await wait(700); continue; } p.i = p.items.length - 1; p.on = false; p.done = true; p.tok = null; return drawPl(); }
     drawPl(true);
     if (p.mute && x.who === 'B') { await wait(quiet(x)); if (live()) p.i++; continue; }
-    if (useClaude() && tts) {
+    if (!recorded() && useClaude() && tts) {
       /* hand Claude's voice up to 20 lines at once, so it does not pause to load between them */
       const base = p.i, part = []; while (part.length < 20 && p.items[base + part.length] && !(p.mute && p.items[base + part.length].who === 'B')) part.push(p.items[base + part.length]);
       const c = Math.max(0, CLAUDE_VOICES.indexOf(chosen.slice(7)));
@@ -396,7 +423,7 @@ const weekTasks = w => [
   ...w.topics.map(t => { const n = Math.min(15, S.topics[t] || 0); return [n >= 15, `Practise ${esc(topic(t).title.toLowerCase())}`, 'topic:' + t, `${n}/15 right`]; }),
   ...(w.extra ? [w.extra[0] === 't' ? [(S.tests[w.extra[1]] || 0) >= 80, `Pass the stage ${w.extra[1]} test`, 'test:' + w.extra[1], S.tests[w.extra[1]] ? S.tests[w.extra[1]] + '%' : ''] : [(S.drills[w.extra] || 0) >= 12, `Score 12 in ${DRILL[w.extra].name}`, 'drill:' + w.extra, `best ${S.drills[w.extra] || 0}`]] : [])
 ];
-const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.4';
+const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.5';
 /* on an iPhone, outside the installed app: how to put it on the Home Screen */
 const installCard = () => { let off = false; try { off = localStorage.getItem('spanish_zero_install') === 'off'; } catch (e) {} return IOS && !INSTALLED && !window.claude && !off ? `<aside class="install"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><div><b>Put this on your Home Screen</b><p>Tap Share ${ic('share')}, then Add to Home Screen. Do it before you start, because the app keeps its own progress.</p></div><button class="x" data-a="noinstall" aria-label="Hide this">${ic('x')}</button></aside>` : ''; };
 const pages = {
@@ -444,10 +471,10 @@ const pages = {
   },
   options() {
     title('Settings'); const s = S.set, opt = (v, l, c) => `<option value="${v}" ${String(c) === String(v) ? 'selected' : ''}>${l}</option>`, sw = (k, l, d) => `<div class="set"><label for="o-${k}">${l}<small>${d}</small></label><button class="sw" id="o-${k}" role="switch" aria-checked="${!!s[k]}" data-a="sw:${k}"></button></div>`;
-    return `<div class="pad" style="max-width:720px"><h2>Sound</h2><button class="link" data-a="voices">${ic('say')}<span><b>Voice and accent</b><small>${esc(voiceName())}</small></span>${ic('go')}</button><p class="m sm">You can also press and hold, or right-click, any speaker icon or blue word.</p>${sw('auto', 'Play audio automatically', 'Say Spanish answers aloud as you practise')}    <h2 class="gap">Learning</h2><div class="set"><label for="o-goal">Daily goal</label><select id="o-goal" data-set="goal">${[10, 20, 40, 80].map(n => opt(n, n + ' answers', s.goal)).join('')}</select></div>${sw('vos', 'Practise vosotros', 'The "you all" form used in Spain')}
+    return `<div class="pad" style="max-width:720px"><h2>Sound</h2><button class="link" data-a="voices">${ic('say')}<span><b>Voice and accent</b><small>${esc(voiceName())}</small></span>${ic('go')}</button><p class="m sm">You can also press and hold, or right-click, any speaker icon or blue word.</p>${sw('auto', 'Play audio automatically', 'Say Spanish answers aloud as you practise')}${window.caches && navigator.serviceWorker?.controller ? `<div class="set"><span><b>Keep all audio on this device</b><small id="dlline">What you have already played works offline. This saves the rest, about ${idx ? packMB() : 28} MB.</small></span><button class="b alt" id="dl" data-a="getaudio">Download</button></div>` : ''}    <h2 class="gap">Learning</h2><div class="set"><label for="o-goal">Daily goal</label><select id="o-goal" data-set="goal">${[10, 20, 40, 80].map(n => opt(n, n + ' answers', s.goal)).join('')}</select></div>${sw('vos', 'Practise vosotros', 'The "you all" form used in Spain')}
     <h2 class="gap">Splash screen</h2><div class="set"><label for="o-splash">Show it</label><select id="o-splash" data-set="splash">${opt('open', 'Every time', s.splash)}${opt('day', 'Once a day', s.splash)}${opt('off', 'Never', s.splash)}</select></div>${s.splash === 'off' ? '' : `<div class="set"><span id="skyl"><b>Scene</b></span><div class="skies" role="radiogroup" aria-labelledby="skyl">${[['auto', 'Match the time'], ['dawn', 'Dawn'], ['day', 'Day'], ['dusk', 'Sunset'], ['night', 'Night']].map(([k, n]) => `<button role="radio" aria-checked="${s.sky === k}" data-a="sky:${k}">${k === 'auto' ? `<span class="halves">${scene('day')}${scene('night')}</span>` : scene(k)}<small>${n}</small></button>`).join('')}</div></div>${sw('word', 'Word of the day', 'A new Spanish word on the splash screen')}${sw('tap', 'Wait for a tap', 'Turn this off to go into the app after a few seconds')}<button class="b alt" style="margin-top:14px" data-a="splash">Preview the splash screen</button>`}
     <h2 class="gap">Progress</h2><p id="syncline" style="margin-top:8px">${syncText()}</p><button class="b alt" data-a="reset">Erase all progress</button>
-    <h2 class="gap">About</h2><div class="about"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><b>Spanish from zero</b><p>24 lessons, 23 categories and 55 verbs, from the first sound to telling a story.</p>${DEV}<small>© ${new Date().getFullYear()} Omighty AI. Version ${VERSION}</small></div></div>`;
+    <h2 class="gap">About</h2><div class="about"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><b>Spanish from zero</b><p>24 lessons, 23 categories and 55 verbs, from the first sound to telling a story.</p>${DEV}<small>Voices made with <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro</a></small><small>© ${new Date().getFullYear()} Omighty AI. Version ${VERSION}</small></div></div>`;
   }
 };
 const mode = ([, n, s, i], a, main) => `<button class="mode ${main ? 'main' : ''}" data-a="${a}">${ic(i)}<b>${n}</b><small>${s}</small></button>`;
@@ -490,6 +517,8 @@ $$('#dock button').forEach(b => b.dataset.a === 'tab:' + r.tab ? b.setAttribute(
   const st = streak(), due = dueIds().length; $('#pills').innerHTML = (st ? `<span class="pill hot">${plural(st, 'day')}<span class="long">in a row</span></span>` : '') + (due && r.page !== 'plan' ? `<button class="pill" data-a="review">${due} due</button>` : '');
   if (r.page === 'words') findWords(''); if (r.page === 'verbs') verbTable(VERBS[0].inf);
   scrollTo(0, keep ? y : 0); drawPl();
+  if ($('#dl')) audioSaved().catch(() => {});
+  if (!chosen && !document.hidden && (r.up === 'lessons' || r.up === 'topics')) idxReady.then(() => { const e = $('#main .say'); if (e) fetchFor([[e.dataset.t, 'A']]); });
 };
 const go = h => { if (location.hash === '#' + h) render(); else location.hash = h; };
 addEventListener('hashchange', () => { if (!pl?.on) hush(); render(); $('#title').focus({ preventScroll: true }); });
@@ -507,10 +536,13 @@ const A = {
   role: (_, e) => { const on = e.getAttribute('aria-pressed') !== 'true'; e.setAttribute('aria-pressed', on); e.textContent = on ? 'Show everything' : 'Hide B and answer aloud'; const box = e.closest('.talk'); box.classList.toggle('masked', on); if (pl && pl.name === box.dataset.q && pl.from === location.hash) { pl.mute = on; if (pl.on) playPl(pl.i); } $$('.B .bub', box).forEach(b => { b.classList.toggle('hid', on); b.dataset.a = on ? 'unhide' : ''; }); if (on) toast('Press play: it stays quiet for B so you can answer. Tap a line to check.'); },
   voices: () => voiceMenu(), shut: () => $('#sheet').close(),
   voice: id => { const accent = a => { if (S.set.voice !== a) { S.set.voice = a; S.setAt = Date.now(); save(); } };
-    if (id === 'es-MX' || id === 'es-ES') { accent(id); if (chosen.startsWith('dev:')) chosen = ''; } else { chosen = id === 'auto' ? '' : id; const v = voices.find(v => 'dev:' + v.voiceURI === id); if (v) accent(LAT.test(v.lang) ? 'es-MX' : 'es-ES'); }
+    if (id.startsWith('app:')) { chosen = ''; S.set.speaker = id.slice(4); S.setAt = Date.now(); save(); } else if (id === 'es-MX' || id === 'es-ES') { accent(id); if (chosen.startsWith('dev:')) chosen = ''; } else { chosen = id; const v = voices.find(v => 'dev:' + v.voiceURI === id); if (v) accent(LAT.test(v.lang) ? 'es-MX' : 'es-ES'); }
     try { localStorage.setItem(VKEY, chosen); } catch (e) {} repick(`[data-a="voice:${CSS.escape(id)}"]`); say(menuText); },
   pace: v => { S.set.rate = +v; S.setAt = Date.now(); save(); repick(`[data-a="pace:${v}"]`); say(menuText); },
   sky: k => { S.set.sky = k; S.setAt = Date.now(); save(); $$('.skies button').forEach(b => b.setAttribute('aria-checked', b.dataset.a === 'sky:' + k)); }, splash: () => openSplash(true), enter: () => closeSplash(),
+  getaudio: async (_, e) => { await idxReady; if (!idx) return toast('The audio list could not be loaded. Check your connection.'); e.disabled = true; const fs = Object.values(idx.files[S.set.speaker]).map(f => f[0]); let n = 0, bad = 0; const line = t => { const l = $('#dlline'); if (l) l.textContent = t; };
+    const go = async () => { while (fs.length) { const f = fs.pop(); try { const r = await fetch('audio/' + f); if (!r.ok) throw 0; await r.arrayBuffer(); n++; } catch (x) { bad++; } line(`${n} of ${n + bad + fs.length} parts saved`); } };
+    await Promise.all([go(), go(), go()]); line(bad ? `${n} parts saved, ${bad} did not download. Try again on a better connection.` : `${SPEAKERS[S.set.speaker][0]}'s audio is saved. The whole app now works offline.`); const b = $('#dl'); if (b) { b.disabled = !bad; b.textContent = bad ? 'Try again' : 'Saved'; } },
   noinstall: (_, e) => { try { localStorage.setItem('spanish_zero_install', 'off'); } catch (x) {} e.closest('.install').remove(); },
   unhide: (_, e) => e.classList.remove('hid'),
   scroll: id => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }),
