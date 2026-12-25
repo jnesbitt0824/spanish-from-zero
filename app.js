@@ -80,13 +80,13 @@ const connect = async () => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; push(); /* iPhones stop web audio in the background, so pause cleanly */ if (IOS && pl?.on) pausePl(); else if (IOS) hush(); });
 
 const GAP = [0, 1, 3, 7, 14, 30];
-const grade = (id, ok, skill) => {
+const grade = (id, ok, skill, hint) => {
   const t = day(), it = S.items[id] || [0, t, 0, 0, 0];
   let [box, due, , good, seen] = it;
-  if (!ok) { box = 0; due = t; } else if (!seen || due <= t) { box = Math.min(5, box + 1); due = day(GAP[box]); }
+  if (!ok) { box = 0; due = t; } else if (hint) { /* right, but with help: no step up, and it comes back tomorrow */ if (!seen) box = 1; if (due <= t) due = day(1); } else if (!seen || due <= t) { box = Math.min(5, box + 1); due = day(GAP[box]); }
   S.items[id] = [box, due, Date.now(), good + (ok ? 1 : 0), seen + 1];
   S.days[t] = (S.days[t] || 0) + 1;
-  if (skill) S.skills[skill] = ((S.skills[skill] || '') + (ok ? 1 : 0)).slice(-50);
+  if (skill && !(ok && hint)) S.skills[skill] = ((S.skills[skill] || '') + (ok ? 1 : 0)).slice(-50);
   if (ok && /^[wp]:/.test(id)) { const k = id.split(':')[1]; S.topics[k] = (S.topics[k] || 0) + 1; }
   save();
 };
@@ -99,6 +99,7 @@ const week = () => WEEKS.find(w => w.lessons.some(l => !passed(l))) || WEEKS[11]
 
 /* ---------- icons and tiles ---------- */
 const P = {
+  bulb: 'M9 18h6M10 21.500h4M8.500 15.500C6.800 14.300 5.500 12.300 5.500 9.800a6.500 6.500 0 0 1 13 0c0 2.500-1.300 4.500-3 5.700z',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', book: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', target: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', more: 'M5 12h.01M12 12h.01M19 12h.01',
   say: 'M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11', check: 'M5 13l4 4L19 7', x: 'M6 6l12 12M18 6 6 18', go: 'M9 6l6 6-6 6', cards: 'M7 7h13v12H7zM4 16V4h13', pen: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', blocks: 'M3 6h8v5H3zM13 6h8v5h-8zM7 14h10v5H7z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2', play: 'M8 5.500v13l11-6.500z', pause: 'M8 6v12M16 6v12', prev: 'M11 6.500 4.500 12l6.500 5.500zM19.500 6.500 13 12l6.500 5.500z', next: 'M13 6.500l6.500 5.500-6.500 5.500zM4.500 6.500 11 12l-6.500 5.500z', mix: 'M4 7h4l8 10h4M4 17h4l2.500-3M13.500 10 16 7h4M18 5l2 2-2 2M18 15l2 2-2 2', find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4', warn: 'M12 4 2.500 20h19zM12 10v4M12 17h.01', gear: 'M5 7h8M17 7h2M5 12h2M11 12h8M5 17h8M17 17h2M15 5v4M9 10v4M15 15v4', table: 'M4 5h16v14H4zM4 10h16M10 5v14', share: 'M12 15V3M8 6.500 12 2.500l4 4M7 10H5v11h14V10h-2', star: 'M12 4l2.400 5 5.600.8-4 3.900 1 5.500-5-2.700-5 2.700 1-5.500-4-3.900 5.600-.8z', swap: 'M4 8h14l-3-3M20 16H6l3 3',
   greetings: 'M4 5h16v11h-8l-5 4v-4H4zM8 9h8M8 12h5', routine: 'M12 6a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 9v4l2 2M4 6l3-3M20 6l-3-3', food: 'M12 8c-2-2-7-1-7 4 0 4 3 8 5 8 1 0 1-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8 0-5-5-6-7-4zM12 8c0-2 1-4 3-4', shopping: 'M5 8h14l1 12H4zM9 10V7a3 3 0 0 1 6 0v3', clothes: 'M9 4 3 7l2 5 2-1v9h10v-9l2 1 2-5-6-3c-1 2-5 2-6 0z', time: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3', weather: 'M8 19h9a4 4 0 0 0 0-8 6 6 0 0 0-11-1 4.500 4.500 0 0 0 2 9zM16 6l1-2M20 8l2-1', numbers: 'M9 4 7 20M17 4l-2 16M4 9h16M4 15h16', restaurant: 'M7 3v7M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-3 2-3 8 0 10zM17 13v8', directions: 'M12 21c5-5 7-8 7-11a7 7 0 0 0-14 0c0 3 2 6 7 11zM12 7.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', travel: 'M5 8h14v12H5zM9 8V4h6v4M9 8v12M15 8v12', health: 'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z', emergency: 'M6 18v-5a6 6 0 0 1 12 0v5M4 18h16v3H4zM12 4V2M4 7 3 6M20 7l1-1', family: 'M8 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM17 7a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM2 20c0-5 2-7 6-7s6 2 6 7M16 15c4 0 5 2 5 5', people: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-5 3-7 8-7s8 2 8 7', feelings: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M15 9v1', body: 'M12 3a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM4 11l8-1 8 1M12 10v5M9 21l3-6 3 6', colors: 'M12 3a9 9 0 0 0 0 18c2 0 2-2 1.500-3-.5-2 1-3 3-3H19c1.500 0 2-1 2-3 0-5-4-9-9-9zM8 10h.01M12 7.500h.01M16 10h.01', work: 'M3 8h18v11H3zM9 8V5h6v3M3 13h18', school: 'M2 9l10-5 10 5-10 5zM6 11.500V17c3 3 9 3 12 0v-5.500M22 9v6', phone: 'M7 2h10v20H7zM11 18.500h2', hobbies: 'M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z'
@@ -351,33 +352,62 @@ const stop = () => { if (run?.tick) clearInterval(run.tick); run = null; hush();
 const cur = () => run.list[run.i];
 const show = () => {
   const x = cur(), r = run; if (!x) return finish();
-  x.state = r.test ? x.state : null; x.tries = x.tries || [];
+  x.state = r.test ? x.state : null; x.tries = x.tries || []; x.hints = 0;
   title(r.name || 'Practice');
   const bar = r.secs ? `<span class="clock">${Math.max(0, Math.ceil((r.end - Date.now()) / 1000))} s</span><span style="flex:1"></span><b>${plural(r.good, 'point')}</b>` : `<div class="bar" role="progressbar" aria-valuenow="${r.i}" aria-valuemax="${r.list.length}"><i style="width:${r.i / r.list.length * 100}%"></i></div><b class="sm">${r.i + 1} / ${r.list.length}</b>`;
   const dots = r.test ? `<div class="dots">${r.list.map((q, i) => `<button class="${q.given != null ? 'a' : ''} ${i === r.i ? 'cur' : ''}" data-a="jump:${i}" aria-label="Question ${i + 1}${q.given != null ? ', answered' : ''}">${i + 1}</button>`).join('')}</div>` : '';
-  const head = `<div class="ask">${esc(x.ask)}</div>` + (x.listen ? `<button class="say bigsay" data-a="listen" aria-label="Play the audio" title="Hold or right-click to change the voice">${ic('say')}</button><div class="row" style="justify-content:center;margin:-10px 0 20px"><button class="b alt" data-a="slow">Slower</button><button class="b alt" data-a="reveal">Show the text</button></div><div class="q" id="heard" lang="es" hidden>${esc(x.listen)}</div>`
+  const head = `<div class="askrow"><div class="ask">${esc(x.ask)}</div>${!r.test && !r.secs && hintLeft(x) ? `<button class="b alt hintb" data-a="hint">${ic('bulb')}<span>Hint</span></button>` : ''}</div>` + (x.listen ? `<button class="say bigsay" data-a="listen" aria-label="Play the audio" title="Hold or right-click to change the voice">${ic('say')}</button><div class="row" style="justify-content:center;margin:-10px 0 20px"><button class="b alt" data-a="slow">Slower</button><button class="b alt" data-a="reveal">Show the text</button></div><div class="q" id="heard" lang="es" hidden>${esc(x.listen)}</div>`
     : `<div class="q ${x.q.length > 46 ? 'long' : ''}" ${x.lang ? 'lang="es"' : ''}>${x.rich ? inl(x.q) : esc(x.q)}${x.sub ? `<div class="m" style="font-size:18px;font-weight:500;margin-top:6px">${esc(x.sub)}</div>` : ''}</div>${x.audio ? `<div style="margin:-12px 0 18px">${sayBtn(x.audio)}</div>` : ''}`);
   let body = '';
   if (x.kind === 'mc') body = `<div class="opts ${x.opts.length === 2 ? 'pair' : ''}">${x.opts.map((o, i) => `<button class="opt ${r.test && x.given === i ? 'sel' : ''}" data-a="opt:${i}" ${x.optEs ? 'lang="es"' : ''}><kbd>${i + 1}</kbd><span>${x.rich ? inl(o).replace(/ data-a="say"/g, '') : esc(o)}</span></button>`).join('')}</div>`;
   if (x.kind === 'type') body = `<form id="tf"><input type="text" id="ans" lang="es" aria-label="Your answer in Spanish" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${r.test ? esc(x.given || '') : ''}"><div class="keys" aria-label="Accent keys">${[...'áéíóúñü¿¡'].map(c => `<button type="button" data-a="key:${c}">${c}</button>`).join('')}</div>${r.test ? '' : `<button class="b full" id="chk">Check</button>`}</form>`;
   if (x.kind === 'build') { x.sel = []; body = `<div class="slot" id="slot" aria-label="Your sentence"></div><div class="row" id="bank">${x.toks.map((t, i) => `<button class="tok" data-a="tok:${i}" lang="es">${esc(t)}</button>`).join('')}</div><button class="b full" style="margin-top:24px" data-a="built">Check</button>`; }
   const nav = r.test ? `<div class="row sp" style="margin-top:22px"><button class="b alt" data-a="jump:${r.i - 1}" ${r.i ? '' : 'disabled'}>Previous</button>${r.i < r.list.length - 1 ? `<button class="b" data-a="jump:${r.i + 1}">Next</button>` : `<button class="b saf" data-a="hand">Finish test</button>`}</div>` : '';
-  $('#main').innerHTML = `<div class="sess"><div class="sbar"><button class="x" data-a="quit" aria-label="Leave practice">${ic('x')}</button>${bar}</div>${dots}${head}${body}${nav}<div id="fb" aria-live="polite"></div></div>`;
+  $('#main').innerHTML = `<div class="sess"><div class="sbar"><button class="x" data-a="quit" aria-label="Leave practice">${ic('x')}</button>${bar}</div>${dots}${head}<div id="hint" aria-live="polite"></div>${body}${nav}<div id="fb" aria-live="polite"></div></div>`;
   scrollTo(0, 0);
   if (x.kind === 'type' && matchMedia('(hover:hover)').matches) $('#ans').focus();
   if (x.listen && !r.test) say(x.listen).then(ok => { if (!ok && told && run === r && cur() === x && $('#heard')) $('#heard').hidden = false; }); else if (x.audio && S.set.auto) say(x.audio);
 };
+/* ---------- hints: each tap gives a little more, but never the whole answer ---------- */
+const letters = s => [...s].filter(c => /\p{L}/u.test(c)).length;
+/* the first k letters of each word, with a dash for each letter still hidden */
+const partly = (s, k) => s.split(' ').map(w => { let n = 0; return [...w].map(c => /\p{L}/u.test(c) ? n++ < k ? c : '_' : c); });
+const hidden = (s, k) => partly(s, k).flat().filter(c => c === '_').length;
+/* if they have started typing one of several accepted answers, help with that one */
+const aim = x => { const v = norm($('#ans')?.value || ''); return x.goal ||= (v && x.accept.find(a => norm(a).startsWith(v))) || x.accept[0]; };
+const target = x => x.target.split(' ');
+const hintLeft = x => {
+  if (x.kind === 'mc') return x.opts.length - x.hints > 2;
+  if (x.kind === 'build') return x.hints < target(x).length - 2;
+  const g = x.goal || x.accept[0]; return !x.hints || hidden(g, x.hints + 1) >= Math.max(1, letters(g) * .3);
+};
+const drawSlot = x => { $$('#bank .tok').forEach((b, k) => b.classList.toggle('used', x.sel.includes(k))); $('#slot').innerHTML = x.sel.map(k => `<button class="tok" data-a="tok:${k}" lang="es" aria-label="Remove ${esc(x.toks[k])}">${esc(x.toks[k])}</button>`).join(''); };
+const hint = () => {
+  const x = cur(); if (!x || x.state || run.test || run.secs || !hintLeft(x)) return;
+  const box = $('#hint');
+  if (x.kind === 'mc') { x.hints++; const i = one($$('.opt').map((o, k) => k).filter(k => k !== x.ans && !$$('.opt')[k].disabled)), o = $$('.opt')[i]; o.disabled = true; o.classList.add('gone'); box.innerHTML = `<p class="sr">${esc(x.opts[i])} is not the answer.</p>`; }
+  else if (x.kind === 'build') {
+    /* keep the words that are right so far, then add the next one */
+    const t = target(x); let n = 0; while (n < x.sel.length && x.toks[x.sel[n]] === t[n]) n++;
+    if (n >= t.length - 1) { x.sel = x.sel.slice(0, n); drawSlot(x); return toast('Right so far. One more word to go.'); }
+    x.hints++; x.sel = x.sel.slice(0, n); x.sel.push(x.toks.findIndex((w, k) => w === t[n] && !x.sel.includes(k))); drawSlot(x); box.innerHTML = `<p class="sr">Next word: ${esc(t[n])}</p>`;
+  } else {
+    const g = aim(x), n = letters(g); x.hints++;
+    box.innerHTML = `<div class="hintbox"><span aria-hidden="true" lang="es">${partly(g, x.hints).map(w => `<span>${w.map(c => c === '_' ? '<i></i>' : `<b>${esc(c)}</b>`).join('')}</span>`).join('')}</span><small>${plural(n, 'letter')}</small><p class="sr">${plural(n, 'letter')}. Starts with ${esc(partly(g, x.hints).map(w => w.filter(c => c !== '_').join('')).join(', '))}.</p></div>`;
+  }
+  const b = $('.hintb'); if (b) { if (hintLeft(x)) $('span', b).textContent = 'More help'; else { b.disabled = true; $('span', b).textContent = 'No more hints'; } }
+};
 const answer = (ok, note) => {
   const r = run, x = cur(); if (!r || x.state) return; x.state = ok ? 'r' : 'w';
-  if (x.id) grade(x.id, ok, x.skill); else { S.days[day()] = (S.days[day()] || 0) + 1; if (x.skill) S.skills[x.skill] = ((S.skills[x.skill] || '') + +ok).slice(-50); save(); }
-  if (ok && !x.again) r.good++; if (!ok && !x.again) r.miss.push(x);
-  $$('.opt,.tok,#ans,#chk,[data-a=built]').forEach(e => e.disabled = true);
+  const helped = ok && x.hints > 0; if (x.id) grade(x.id, ok, x.skill, helped); else { S.days[day()] = (S.days[day()] || 0) + 1; if (x.skill) S.skills[x.skill] = ((S.skills[x.skill] || '') + +ok).slice(-50); save(); }
+  if (ok && !x.again) helped ? r.helped = (r.helped || 0) + 1 : r.good++; if (!ok && !x.again) r.miss.push(x);
+  $('.hintb')?.remove(); $$('.opt,.tok,#ans,#chk,[data-a=built]').forEach(e => e.disabled = true);
   const rung = chime(ok);
   if (r.secs) { setTimeout(() => { if (run === r) { r.i++; if (!r.list[r.i]) r.list.push(r.more()); show(); } }, ok ? 260 : 1100); return; }
   if (!ok && !x.again && !r.graded) r.list.push({ ...x, state: null, again: true, ...(x.kind === 'mc' ? (o => ({ opts: o, ans: o.indexOf(x.opts[x.ans]) }))(shuf(x.opts)) : {}) });
   const say1 = x.after || (x.listen ? '' : x.audio);
   const sol = x.rich ? inl(x.sol) : esc(x.sol), en = x.en && !x.q?.includes(x.en) && x.en !== x.sol ? esc(x.en) : '';
-  $('#fb').innerHTML = `<div class="fb ${ok ? 'r' : ''}"><h3>${ok ? one(['¡Muy bien!', '¡Correcto!', '¡Eso es!', '¡Perfecto!']) : x.kind === 'build' ? 'Compare with the model' : 'Not quite'}</h3>${note ? `<p>${esc(note)}</p>` : ''}${!ok || x.listen || note || x.kind === 'build' ? `<div class="row" style="flex-wrap:nowrap;margin-bottom:8px">${say1 || x.listen ? sayBtn(say1 || x.listen) : ''}<div>${x.listen && x.kind === 'mc' ? `<b lang="es">${esc(x.listen)}</b><br>` : ''}<b>${sol}</b>${en ? `<br>${en}` : ''}</div></div>` : ''}${x.why ? `<p>${inl(x.why)}</p>` : ''}<button class="b full" data-a="next">Continue</button></div>`;
+  $('#fb').innerHTML = `<div class="fb ${ok ? 'r' : ''}"><h3>${ok ? one(['¡Muy bien!', '¡Correcto!', '¡Eso es!', '¡Perfecto!']) : x.kind === 'build' ? 'Compare with the model' : 'Not quite'}</h3>${note ? `<p>${esc(note)}</p>` : ''}${!ok || x.listen || note || x.kind === 'build' ? `<div class="row" style="flex-wrap:nowrap;margin-bottom:8px">${say1 || x.listen ? sayBtn(say1 || x.listen) : ''}<div>${x.listen && x.kind === 'mc' ? `<b lang="es">${esc(x.listen)}</b><br>` : ''}<b>${sol}</b>${en ? `<br>${en}` : ''}</div></div>` : ''}${x.why ? `<p>${inl(x.why)}</p>` : ''}${helped ? '<p class="m sm">You used a hint, so it does not count as right first time.</p>' : ''}<button class="b full" data-a="next">Continue</button></div>`;
   const n = $('[data-a=next]'); n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' });
   if (say1 && S.set.auto) rung.then(go => { if (go && run === r && cur() === x) say(say1); });
 };
@@ -387,6 +417,7 @@ const finish = () => {
   const n = r.secs ? r.good + r.miss.length : r.total, p = pct(r.good, n);
   let head = p >= 80 ? '¡Excelente!' : p >= 60 ? '¡Buen trabajo!' : 'Keep going', sub = `${r.good} of ${n} right first time.`, stage = 2, extra = '';
   if (r.lesson) { const l = r.lesson, was = passed(l); S.lessons[l.id] = Math.max(S.lessons[l.id] || 0, r.good); save(); stage = l.stage; const ok = r.good >= 6; head = ok ? 'Lesson passed' : 'Almost there'; sub = ok ? `${r.good} of 8. ${was ? 'The tile on your wall stays glazed.' : 'A new tile is glazed on your wall.'}` : `${r.good} of 8. You need 6 to pass. Read the parts you missed and try again.`; const nx = nextLesson(); extra = ok ? (nx ? `<button class="b saf" data-a="lesson:${nx.id}">Next: ${esc(nx.title)}</button>` : '') : `<button class="b saf" data-a="lesson:${l.id}">Back to the lesson</button>`; if (ok && l.topics[0]) extra += `<button class="b alt" data-a="topic:${l.topics[0]}">Practise ${esc(topic(l.topics[0]).title.toLowerCase())}</button>`; }
+  if (r.helped) sub = sub.replace(/^(\d+ of \d+[^.]*\.)/, `$1 ${r.helped} more with a hint.`);
   if (r.test) { const best = Math.max(S.tests[r.test] || 0, p); S.tests[r.test] = best; save(); stage = r.test; head = p >= 80 ? `Stage ${r.test} passed` : 'Not passed yet'; sub = `${p}%. ${p >= 80 ? 'You are ready to move on.' : 'You need 80%. The questions you missed are in your review.'}`; }
   if (r.drill) { const old = S.drills[r.drill] || 0; S.drills[r.drill] = Math.max(old, r.good); save(); head = r.good > old ? 'New best' : 'Time!'; sub = `${plural(r.good, 'point')} in 60 seconds. Your best is ${S.drills[r.drill]}.`; }
   const again = r.again, back = r.back, miss = r.miss; stop(); over = true; title(head); after = { again, back };
@@ -444,7 +475,7 @@ const weekTasks = w => [
   ...w.topics.map(t => { const n = Math.min(15, S.topics[t] || 0); return [n >= 15, `Practise ${esc(topic(t).title.toLowerCase())}`, 'topic:' + t, `${n}/15 right`]; }),
   ...(w.extra ? [w.extra[0] === 't' ? [(S.tests[w.extra[1]] || 0) >= 80, `Pass the stage ${w.extra[1]} test`, 'test:' + w.extra[1], S.tests[w.extra[1]] ? S.tests[w.extra[1]] + '%' : ''] : [(S.drills[w.extra] || 0) >= 12, `Score 12 in ${DRILL[w.extra].name}`, 'drill:' + w.extra, `best ${S.drills[w.extra] || 0}`]] : [])
 ];
-const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.7.1';
+const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.8';
 /* on an iPhone, outside the installed app: how to put it on the Home Screen */
 const installCard = () => { let off = false; try { off = localStorage.getItem('spanish_zero_install') === 'off'; } catch (e) {} return IOS && !INSTALLED && !window.claude && !off ? `<aside class="install"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><div><b>Put this on your Home Screen</b><p>Tap Share ${ic('share')}, then Add to Home Screen. Do it before you start, because the app keeps its own progress.</p></div><button class="x" data-a="noinstall" aria-label="Hide this">${ic('x')}</button></aside>` : ''; };
 const pages = {
@@ -574,7 +605,8 @@ const A = {
   listen: () => say(cur().listen), slow: () => say(cur().listen, { slow: true }), reveal: () => { $('#heard').hidden = false; },
   opt: i => { const x = cur(); i = +i; if (run.test) { x.given = i; $$('.opt').forEach((o, k) => o.classList.toggle('sel', k === i)); $(`.dots [data-a="jump:${run.i}"]`).classList.add('a'); return; } if (x.state) return; const os = $$('.opt'); os[x.ans].classList.add('r'); if (i !== x.ans) os[i].classList.add('w'); answer(i === x.ans); },
   key: c => { const i = $('#ans'); if (i.disabled) return; const a = i.selectionStart ?? i.value.length, b = i.selectionEnd ?? a; i.setRangeText(c, a, b, 'end'); i.focus(); i.dispatchEvent(new Event('input', { bubbles: true })); },
-  tok: i => { const x = cur(); if (x.state) return; i = +i; const at = x.sel.indexOf(i); at < 0 ? x.sel.push(i) : x.sel.splice(at, 1); $$('#bank .tok').forEach((b, k) => b.classList.toggle('used', x.sel.includes(k))); $('#slot').innerHTML = x.sel.map(k => `<button class="tok" data-a="tok:${k}" lang="es" aria-label="Remove ${esc(x.toks[k])}">${esc(x.toks[k])}</button>`).join(''); },
+  tok: i => { const x = cur(); if (x.state) return; i = +i; const at = x.sel.indexOf(i); at < 0 ? x.sel.push(i) : x.sel.splice(at, 1); drawSlot(x); },
+  hint,
   built: () => { const x = cur(); if (!x.sel.length) return toast('Tap the words to build the sentence.'); answer(norm(x.sel.map(k => x.toks[k]).join(' ')) === norm(x.target)); },
   next: () => { if (!run || !cur().state) return; run.i++; run.i < run.list.length ? show() : finish(); },
   jump: i => { run.i = Math.max(0, Math.min(run.list.length - 1, +i)); show(); },
