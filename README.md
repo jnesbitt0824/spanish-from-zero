@@ -3,7 +3,7 @@
 A learn-Spanish app for complete beginners. It installs on an iPhone from Safari, opens full screen and works without a connection.
 
 - 24 lessons in four stages, each with an 8-question check
-- 23 categories (home, food, travel, health and more) with words, phrases and a conversation
+- 24 categories (home, food, travel, health and more) with words, phrases and a conversation
 - Flashcards, listening, writing, sentence building, verb drills, stage tests and daily review
 - A floating player that reads conversations and word lists aloud
 - A splash screen with a word of the day

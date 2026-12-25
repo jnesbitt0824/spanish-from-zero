@@ -297,7 +297,7 @@ When the stress falls on the stem, the vowel stretches. That is every form excep
 ~ Type "I want" in Spanish (one word). | quiero / yo quiero || {querer}: e becomes ie.
 & No entiendo la pregunta. | I don't understand the question. | I don't have a question. | He doesn't answer the question. | I didn't hear the question. || {entender}: {entiendo}.
 `},
-{id:'L14',stage:3,title:'Wanting, needing and ordering politely',sum:'Querer, poder, tener que, and everything for a restaurant',topics:['restaurant','food'],body:`
+{id:'L14',stage:3,title:'Wanting, needing and ordering politely',sum:'Querer, poder, tener que, and everything for a restaurant',topics:['restaurant','food','tacos'],body:`
 !why This is the survival kit. Four verb patterns let you ask for almost anything, politely, in any shop, café or office.
 ## Verb + infinitive
 | Pattern | Meaning | Example

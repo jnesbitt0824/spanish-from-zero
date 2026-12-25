@@ -1,5 +1,6 @@
 /* Practice categories. words: "Spanish = English" per line ("/" separates accepted Spanish alternatives).
-   phrases: same format, used for the sentence builder. talk: a short dialogue. */
+   phrases: same format, used for the sentence builder. talk: a short dialogue.
+   A line starting with # begins a titled part. lat: spoken with a Latin American accent unless switched off. qa: questions to answer. */
 window.TOPIC_GROUPS = ['Everyday life','Out and about','People and feelings','Work, study and free time'];
 window.TOPICS = [
 {id:'greetings',g:0,title:'Greetings and small talk',sum:'Hello, thanks, sorry, and keeping it going',words:`
@@ -386,6 +387,134 @@ B: Veintidós, cuarenta y siete, trece. = Twenty-two, forty-seven, thirteen.
 A: ¿Trece o tres? = Thirteen or three?
 B: Trece: uno, tres. = Thirteen: one, three.
 A: Perfecto, te llamo y así tienes el mío. = Perfect, I'll call you and then you'll have mine.
+`},
+{id:'tacos',g:1,lat:true,title:'Taco truck',sum:'Order, ask about the food, answer the taquero',words:`
+el camión de tacos = the taco truck
+el taquero = the taco maker
+la fila = the line, queue
+la tortilla de maíz = the corn tortilla
+la tortilla de harina = the flour tortilla
+la carne asada = the grilled beef
+al pastor = spit-roasted pork
+las carnitas = the slow-cooked pork
+la barbacoa = the slow-steamed beef
+la birria = the beef stewed with chile
+el pollo asado = the grilled chicken
+el chorizo = the spicy sausage
+la lengua = the beef tongue
+la tripa = the beef intestine
+la torta = the Mexican sandwich
+la cebolla = the onion
+el cilantro = the cilantro, coriander
+el limón = the lime
+el rábano = the radish
+la piña = the pineapple
+el aguacate = the avocado
+los frijoles = the beans
+la salsa verde = the green salsa
+la salsa roja = the red salsa
+picar = to be spicy, to sting
+el consomé = the broth for dipping
+la horchata = the sweet rice drink
+el agua de jamaica = the hibiscus drink
+el refresco = the soda, soft drink
+con todo = with everything
+sin cebolla = without onion
+aparte = on the side
+para aquí = for here
+para llevar = to go
+el efectivo = the cash
+el cambio = the change (money back)
+`,phrases:`
+# To order
+¿Me da tres tacos de asada, por favor? = Can I have three carne asada tacos, please?
+Quiero dos de pastor y uno de lengua. = I want two al pastor and one tongue.
+Uno con todo y uno sin cebolla. = One with everything and one without onion.
+En tortilla de maíz, por favor. = On corn tortillas, please.
+La salsa aparte, por favor. = The salsa on the side, please.
+También quiero una horchata grande. = I'd also like a large horchata.
+Eso es todo, gracias. = That's all, thanks.
+# To ask
+¿Qué carnes tiene hoy? = What meats do you have today?
+¿Qué me recomienda? = What do you recommend?
+¿Esta salsa pica mucho? = Is this salsa very spicy?
+¿Cuál salsa pica menos? = Which salsa is less spicy?
+¿Tiene algo sin carne? = Do you have anything without meat?
+¿Cuánto cuesta cada taco? = How much is each taco?
+¿Aceptan tarjeta? = Do you take cards?
+¿Cuánto le debo? = How much do I owe you?
+¿Me da más limones, por favor? = Can I have more limes, please?
+¿Hasta qué hora están abiertos? = How late are you open?
+# What you will hear
+¿Qué le damos? = What can we get you?
+¿De qué los quiere? = What kind do you want?
+¿Con todo? = With everything? (onion and cilantro)
+¿Maíz o harina? = Corn or flour?
+¿Para aquí o para llevar? = For here or to go?
+¿Algo de tomar? = Anything to drink?
+¿Algo más? = Anything else?
+¿A nombre de quién? = What name is it for?
+Se nos acabó la barbacoa. = We've run out of barbacoa.
+Ahorita sale. = Coming right up.
+# To answer
+Con todo, pero sin cilantro. = With everything, but no cilantro.
+Para llevar, por favor. = To go, please.
+No, gracias, así está bien. = No, thanks, it's fine like that.
+Entonces, deme uno de pollo. = Then give me a chicken one.
+Pago en efectivo. = I'm paying cash.
+Quédese con el cambio. = Keep the change.
+¡Están buenísimos! = They're delicious!
+`,talk:`
+# Placing an order
+A: Buenas noches, ¿qué le damos? = Good evening, what can we get you?
+B: Buenas noches. ¿Me da cuatro tacos, por favor? = Good evening. Can I have four tacos, please?
+A: Claro. ¿De qué los quiere? = Sure. What kind do you want?
+B: Dos de asada y dos de pastor. = Two carne asada and two al pastor.
+A: ¿Con todo? = With everything?
+B: Sí, con todo. La salsa aparte, por favor. = Yes, with everything. The salsa on the side, please.
+A: ¿Algo de tomar? = Anything to drink?
+B: Una horchata grande. ¿Cuánto le debo? = A large horchata. How much do I owe you?
+A: Son catorce dólares. Ahorita sale. = That's fourteen dollars. Coming right up.
+B: Aquí tiene. Quédese con el cambio. = Here you go. Keep the change.
+# Asking about the food
+B: Disculpe, ¿qué carnes tiene hoy? = Excuse me, what meats do you have today?
+A: Tengo asada, pastor, pollo, lengua y birria. = I have carne asada, al pastor, chicken, tongue and birria.
+B: ¿Cómo es la birria? = What's the birria like?
+A: Es carne de res con chile. Viene con consomé. = It's beef with chile. It comes with broth for dipping.
+B: Suena bien. ¿Pica mucho? = Sounds good. Is it very spicy?
+A: No, pica poquito. La salsa roja sí pica. = No, just a little. The red salsa is the hot one.
+B: Entonces, deme tres de birria con salsa verde. = Then give me three birria tacos with green salsa.
+A: ¿Para aquí o para llevar? = For here or to go?
+B: Para aquí, gracias. = For here, thanks.
+# When they run out
+A: ¡El siguiente! ¿Qué va a llevar? = Next! What are you having?
+B: Tres tacos de barbacoa, por favor. = Three barbacoa tacos, please.
+A: Híjole, se nos acabó la barbacoa. = Oh no, we've run out of barbacoa.
+B: No pasa nada. ¿Qué me recomienda? = No problem. What do you recommend?
+A: Las carnitas están muy buenas. = The carnitas are very good.
+B: Perfecto. Tres de carnitas, sin cebolla. = Perfect. Three carnitas, without onion.
+A: ¿A nombre de quién? = What name is it for?
+B: A nombre de Sam. ¿Aceptan tarjeta? = For Sam. Do you take cards?
+A: No, solo efectivo. = No, cash only.
+B: Está bien, pago en efectivo. = That's fine, I'll pay cash.
+`,
+/* qa: what the taquero says > a reply that fits > replies that do not */
+qa:`
+¿Qué le damos? = What can we get you? > ¿Me da tres tacos de asada, por favor? = Can I have three carne asada tacos, please? > Muy bien, ¿y usted? > A las ocho y media.
+¿Cuántos quiere? = How many do you want? > Cuatro, por favor. = Four, please. > De harina, por favor. > Pago en efectivo.
+¿De qué los quiere? = What kind do you want? > Dos de pastor y uno de pollo. = Two al pastor and one chicken. > Para llevar, gracias. > A nombre de Sam.
+¿Con todo? = With everything? > Sí, pero sin cilantro. = Yes, but no cilantro. > Tres, por favor. > A nombre de Sam.
+¿Maíz o harina? = Corn or flour? > De maíz, por favor. = Corn, please. > La verde, por favor. > Para aquí, gracias.
+¿Para aquí o para llevar? = For here or to go? > Para llevar, por favor. = To go, please. > Con cebolla, por favor. > No, gracias, así está bien.
+¿Algo de tomar? = Anything to drink? > Una horchata grande, por favor. = A large horchata, please. > Dos de lengua, por favor. > Sí, con todo.
+¿Le pongo salsa? = Shall I put salsa on it? > Sí, pero poquita, por favor. = Yes, but just a little, please. > De maíz, por favor. > Cuatro dólares.
+¿Cuál salsa quiere? = Which salsa do you want? > La verde, la que pica menos. = The green one, the less spicy one. > La horchata, por favor. > Es para llevar.
+¿Algo más? = Anything else? > No, eso es todo, gracias. = No, that's all, thanks. > A nombre de Sam. > Sí, está abierto.
+¿A nombre de quién? = What name is it for? > A nombre de Sam. = For Sam. > Es para llevar. > De asada, por favor.
+Son doce dólares. = That's twelve dollars. > Aquí tiene. Quédese con el cambio. = Here you go. Keep the change. > Doce tacos, por favor. > A las doce.
+¿Con tarjeta o en efectivo? = Card or cash? > En efectivo, por favor. = Cash, please. > Con todo, por favor. > Con limón, por favor.
+Se nos acabó la lengua. = We've run out of tongue. > Entonces, deme uno de pollo. = Then give me a chicken one. > Sí, con lengua, por favor. > Quédese con el cambio.
+¿Qué tal están los tacos? = How are the tacos? > ¡Están buenísimos! = They're delicious! > Son cuatro dólares. > Para llevar, por favor.
 `},
 {id:'restaurant',g:1,title:'Restaurants and cafés',sum:'Book, order, ask, pay',words:`
 el restaurante = the restaurant

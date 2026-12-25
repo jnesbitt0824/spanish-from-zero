@@ -1,6 +1,6 @@
 /* Keeps the whole app on the device so it opens without a connection.
    Change VERSION whenever any file changes: devices then fetch the new files together and use them the next time the app opens. */
-const VERSION = 'd54786492f';
+const VERSION = 'b43f4f0355';
 const CACHE = 'spanish-from-zero-' + VERSION;
 /* Recorded audio is kept as it is played, and survives updates because every audio file has its own name. */
 const AUDIO = 'spanish-audio';

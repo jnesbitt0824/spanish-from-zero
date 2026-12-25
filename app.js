@@ -12,10 +12,14 @@ const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 /* ---------- content ---------- */
 const lines = s => s.trim().split('\n').filter(Boolean);
 const pair = l => { const [es, en] = l.split(' = '); return { es: es.trim(), en: en.trim() }; };
+/* text with '# Title' lines, split into titled parts */
+const parts = s => { const o = []; for (const l of lines(s)) if (l.startsWith('# ')) o.push([l.slice(2), []]); else { if (!o.length) o.push(['', []]); o[o.length - 1][1].push(l); } return o; };
+const plain = s => lines(s).filter(l => !l.startsWith('# '));
 const T = window.TOPICS.map(t => ({ ...t,
   words: lines(t.words).map(pair).map(w => ({ ...w, id: `w:${t.id}:${w.es}`, topic: t.id, first: w.es.split(' / ')[0] })),
-  phrases: lines(t.phrases).map(pair).map(p => ({ ...p, id: `p:${t.id}:${p.es}`, topic: t.id })),
-  talk: lines(t.talk).map(l => ({ who: l[0], ...pair(l.slice(3)) })) }));
+  phrases: parts(t.phrases).flatMap(([sec, ls]) => ls.map(pair).map(p => ({ ...p, id: `p:${t.id}:${p.es}`, topic: t.id, sec }))),
+  talks: parts(t.talk).map(([name, ls]) => ({ name, list: ls.map(l => ({ who: l[0], ...pair(l.slice(3)) })) })),
+  qa: t.qa ? lines(t.qa).map(l => { const [q, a, ...no] = l.split(' > '), r = pair(a); return { ...pair(q), id: `a:${t.id}:${pair(q).es}`, topic: t.id, reply: r.es, replyEn: r.en, no }; }) : [] }));
 const L = window.LESSONS.map((l, i) => ({ ...l, n: i + 1, check: lines(l.check).map((q, k) => {
   const [a, why] = q.split(' || '), c = a.slice(2).split(' | ');
   return { id: `q:${l.id}:${k}`, type: q[0], prompt: c[0], opts: c.slice(1), accept: q[0] === '~' ? c[1].split(' / ') : null, why };
@@ -32,7 +36,7 @@ const WEEKS = [
 
 /* ---------- saved progress ---------- */
 const KEY = 'spanish_zero_v1';
-const fresh = () => ({ v: 1, epoch: 0, items: {}, lessons: {}, tests: {}, topics: {}, drills: {}, days: {}, skills: {}, set: { voice: 'es-ES', speaker: 'dora', audio: 1, rate: .9, vos: true, goal: 20, auto: true, chime: true, splash: 'open', sky: 'auto', tap: true, word: true }, setAt: 0 });
+const fresh = () => ({ v: 1, epoch: 0, items: {}, lessons: {}, tests: {}, topics: {}, drills: {}, days: {}, skills: {}, set: { voice: 'es-ES', speaker: 'dora', audio: 1, rate: .9, vos: true, goal: 20, auto: true, chime: true, lat: true, splash: 'open', sky: 'auto', tap: true, word: true }, setAt: 0 });
 let S = fresh();
 const adopt = o => { const f = fresh(); if (!o || typeof o !== 'object') return f; const s = { ...f.set, ...o.set }; /* saved before the app had its own voices: start on the new default accent */ if (o.set && !o.set.audio) s.voice = f.set.voice; return { ...f, ...o, set: s }; };
 try { S = adopt(JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
@@ -87,7 +91,7 @@ const grade = (id, ok, skill, hint) => {
   S.items[id] = [box, due, Date.now(), good + (ok ? 1 : 0), seen + 1];
   S.days[t] = (S.days[t] || 0) + 1;
   if (skill && !(ok && hint)) S.skills[skill] = ((S.skills[skill] || '') + (ok ? 1 : 0)).slice(-50);
-  if (ok && /^[wp]:/.test(id)) { const k = id.split(':')[1]; S.topics[k] = (S.topics[k] || 0) + 1; }
+  if (ok && /^[wpa]:/.test(id)) { const k = id.split(':')[1]; S.topics[k] = (S.topics[k] || 0) + 1; }
   save();
 };
 const dueIds = () => { const t = day(); return Object.keys(S.items).filter(k => S.items[k][1] <= t && find(k)).sort((a, b) => S.items[a][0] - S.items[b][0]); };
@@ -130,8 +134,11 @@ try { au.preservesPitch = au.webkitPreservesPitch = true; if (navigator.mediaSes
 const idxReady = fetch('audio/index.json').then(r => { if (!r.ok) throw r.status; return r.json(); }).then(d => { for (const g in d.groups) { let n = 0; for (const [t, two] of d.groups[g]) { where.set(t, [g, n, two]); n += 1 + two; } } idx = d; }).catch(() => {});
 const recorded = () => !!idx && !chosen;
 const pack = (who, g) => { const k = who + '/' + g; if (!packs.has(k)) { const p = fetch('audio/' + idx.files[who][g][0]).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }); packs.set(k, p); p.catch(() => packs.delete(k)); } return packs.get(k); };
+/* some categories, such as the taco truck, are spoken with a Latin American accent whatever the main setting is */
+const here = () => { const at = h => (h?.match(/^#topic-(.+)/) || [])[1]; return $('#sheet').open ? '' : pl?.on ? at(pl.from) : run ? cur()?.id?.split(':')[1] : card ? card.list[card.i]?.topic : at(location.hash); };
+const accent = () => S.set.lat && topic(here())?.lat ? 'es-MX' : S.set.voice;
 const clip = async (text, who) => {
-  const w = where.get(text); if (!w) return null; const [g, n, two] = w, i = n + (two && S.set.voice === 'es-MX' ? 1 : 0);
+  const w = where.get(text); if (!w) return null; const [g, n, two] = w, i = n + (two && accent() === 'es-MX' ? 1 : 0);
   for (const s of [who, other(who)]) { const lens = idx.files[s][g][1]; if (!lens[i]) continue; try { const b = await pack(s, g), all = lens.reduce((x, y) => x + y, 0), at = b.byteLength - all + lens.slice(0, i).reduce((x, y) => x + y, 0); /* counted from the end: storage can add an information tag in front of the audio */ return new Blob([b.slice(at, at + lens[i])], { type: 'audio/mpeg' }); } catch (e) {} }
   return null;
 };
@@ -291,6 +298,7 @@ const find = id => {
   const [k, a, b, c] = id.split(':');
   if (k === 'w') return topic(a)?.words.find(w => w.id === id);
   if (k === 'p') return topic(a)?.phrases.find(p => p.id === id);
+  if (k === 'a') return topic(a)?.qa.find(q => q.id === id);
   if (k === 'q') { const q = lesson(a)?.check[+b]; return q && { ...q, es: q.accept ? q.accept[0] : q.opts[0], en: q.prompt.replace(/[{}]/g, '') }; }
   if (k === 'v') { const v = window.VERBS.find(v => v.inf === a); return v && TENSES[b] && PERSONS[+c] ? { id, inf: a, tense: b, person: +c, es: conj(a, b)[+c], en: `${PERSONS[+c]}: ${a}, ${TENSES[b].toLowerCase()}` } : null; }
 };
@@ -304,6 +312,7 @@ const make = {
   read: w => mc({ id: w.id, skill: 'vocab', ask: 'What does this mean?', q: w.first, lang: 'es', audio: w.first, es: w.es, en: w.en }, w.en, others(w, 'en', 3)),
   recall: w => mc({ id: w.id, skill: 'vocab', ask: 'How do you say this in Spanish?', q: w.en, after: w.first, optEs: true, es: w.es, en: w.en }, w.first, others(w, 'first', 3)),
   hear: w => mc({ id: w.id, skill: 'listen', ask: 'Listen and choose the meaning', listen: w.first || w.es, es: w.es, en: w.en }, w.en, w.first ? others(w, 'en', 3) : pick(topic(w.topic).phrases.filter(p => p.id !== w.id).map(p => p.en), 3)),
+  reply: q => mc({ id: q.id, skill: 'listen', ask: 'You hear this. What do you say?', listen: q.es, optEs: true, after: q.reply, es: q.es, en: `${q.en} ${q.replyEn}` }, q.reply, q.no),
   dictate: w => ({ kind: 'type', id: w.id, skill: 'listen', ask: 'Listen and type what you hear', listen: w.first, accept: w.es.split(' / '), sol: w.es, es: w.es, en: w.en }),
   type: w => ({ kind: 'type', id: w.id, skill: 'vocab', ask: 'Type this in Spanish', q: w.en, accept: w.es.split(' / '), sol: w.es, after: w.first, es: w.es, en: w.en }),
   build: p => { const t = p.es.replace(/[¿?¡!.,:]/g, '').split(' '); t[0] = t[0][0].toLowerCase() + t[0].slice(1);
@@ -319,7 +328,7 @@ const make = {
 };
 const wordEx = w => { const b = S.items[w.id]?.[0] || 0; return make[one(b === 0 ? ['read', 'read', 'recall', 'hear'] : b === 1 ? ['recall', 'hear', 'type'] : ['type', 'type', 'dictate', 'recall'])](w); };
 const phraseEx = p => p.es.split(' ').length < 3 ? make.hear(p) : make[one(['build', 'build', 'hear'])](p);
-const fromId = id => { const x = find(id), k = id[0]; return k === 'w' ? wordEx(x) : k === 'p' ? phraseEx(x) : k === 'q' ? make.check(x) : make.verb(x); };
+const fromId = id => { const x = find(id), k = id[0]; return k === 'w' ? wordEx(x) : k === 'p' ? phraseEx(x) : k === 'a' ? make.reply(x) : k === 'q' ? make.check(x) : make.verb(x); };
 /* New and weak items come first, so repeating a set covers the whole category. */
 const weakFirst = a => shuf(a).sort((x, y) => (S.items[x.id]?.[0] ?? -.5) - (S.items[y.id]?.[0] ?? -.5));
 const persons = () => S.set.vos ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 5];
@@ -427,16 +436,18 @@ const finish = () => {
 let after = {};
 
 /* ---------- practice sets ---------- */
-const mixed = ts => shuf([...weakFirst(ts.flatMap(t => t.words)).slice(0, 9).map(wordEx), ...weakFirst(ts.flatMap(t => t.phrases)).slice(0, 3).map(phraseEx)]);
+const mixed = ts => shuf([...weakFirst(ts.flatMap(t => t.words)).slice(0, ts.length === 1 && ts[0].qa.length ? 6 : 9).map(wordEx), ...weakFirst(ts.flatMap(t => t.phrases)).slice(0, 3).map(phraseEx), ...(ts.length === 1 ? weakFirst(ts[0].qa).slice(0, 3).map(make.reply) : [])]);
 const long = p => p.es.replace(/[¿?¡!.,]/g, '').split(' ').length >= 3;
 const SETS = {
   mix: ts => mixed(ts),
   quiz: ts => weakFirst(ts.flatMap(t => t.words)).slice(0, 12).map(w => make[one(['read', 'recall'])](w)),
   listen: ts => shuf([...weakFirst(ts.flatMap(t => t.words)).slice(0, 7).map(w => make[one(['hear', 'hear', 'dictate'])](w)), ...weakFirst(ts.flatMap(t => t.phrases)).slice(0, 4).map(make.hear)]),
+  reply: ts => weakFirst(ts.flatMap(t => t.qa)).slice(0, 10).map(make.reply),
   write: ts => weakFirst(ts.flatMap(t => t.words)).slice(0, 12).map(make.type),
   build: ts => weakFirst(ts.flatMap(t => t.phrases).filter(long)).slice(0, 8).map(make.build)
 };
 const MODES = [['mix', 'Mixed practice', 'A bit of everything, 12 questions'], ['cards', 'Flashcards', 'Flip, sort, repeat'], ['quiz', 'Choose', 'Pick the right meaning'], ['listen', 'Listen', 'Train your ear'], ['write', 'Write', 'Type it from memory'], ['build', 'Build sentences', 'Put the words in order']];
+const REPLY = ['reply', 'Answer the taquero', 'Hear it, choose your reply'];
 const goSet = (mode, id) => { const ts = id === 'all' ? T : [topic(id)], nm = id === 'all' ? 'All categories' : topic(id).title; if (mode === 'cards') return cards(id); start(SETS[mode](ts), { name: nm, again: () => goSet(mode, id) }); };
 const review = () => { const d = dueIds(); if (!d.length) return toast('Nothing is due. Come back tomorrow, or practise a category.'); start(d.slice(0, 20).map(fromId), { name: 'Daily review', again: dueIds().length > 20 ? review : null }); };
 const mistakes = () => Object.keys(S.items).filter(k => S.items[k][0] === 0 && S.items[k][4] && find(k));
@@ -475,7 +486,7 @@ const weekTasks = w => [
   ...w.topics.map(t => { const n = Math.min(15, S.topics[t] || 0); return [n >= 15, `Practise ${esc(topic(t).title.toLowerCase())}`, 'topic:' + t, `${n}/15 right`]; }),
   ...(w.extra ? [w.extra[0] === 't' ? [(S.tests[w.extra[1]] || 0) >= 80, `Pass the stage ${w.extra[1]} test`, 'test:' + w.extra[1], S.tests[w.extra[1]] ? S.tests[w.extra[1]] + '%' : ''] : [(S.drills[w.extra] || 0) >= 12, `Score 12 in ${DRILL[w.extra].name}`, 'drill:' + w.extra, `best ${S.drills[w.extra] || 0}`]] : [])
 ];
-const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.8';
+const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.9';
 /* on an iPhone, outside the installed app: how to put it on the Home Screen */
 const installCard = () => { let off = false; try { off = localStorage.getItem('spanish_zero_install') === 'off'; } catch (e) {} return IOS && !INSTALLED && !window.claude && !off ? `<aside class="install"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><div><b>Put this on your Home Screen</b><p>Tap Share ${ic('share')}, then Add to Home Screen. Do it before you start, because the app keeps its own progress.</p></div><button class="x" data-a="noinstall" aria-label="Hide this">${ic('x')}</button></aside>` : ''; };
 const pages = {
@@ -526,7 +537,7 @@ const pages = {
     return `<div class="pad" style="max-width:720px"><h2>Sound</h2><button class="link" data-a="voices">${ic('say')}<span><b>Voice and accent</b><small>${esc(voiceName())}</small></span>${ic('go')}</button><p class="m sm">You can also press and hold, or right-click, any speaker icon or blue word.</p>${sw('auto', 'Play audio automatically', 'Say Spanish answers aloud as you practise')}${sw('chime', 'Answer chimes', 'A short sound for right and wrong answers')}${swc()?.controller ? `<div class="set"><span><b>Keep all audio on this device</b><small id="dlline">What you have already played works offline. This saves the rest, about ${idx ? packMB() : 28} MB.</small></span><button class="b alt" id="dl" data-a="getaudio">Download</button></div>` : ''}    <h2 class="gap">Learning</h2><div class="set"><label for="o-goal">Daily goal</label><select id="o-goal" data-set="goal">${[10, 20, 40, 80].map(n => opt(n, n + ' answers', s.goal)).join('')}</select></div>${sw('vos', 'Practise vosotros', 'The "you all" form used in Spain')}
     <h2 class="gap">Splash screen</h2><div class="set"><label for="o-splash">Show it</label><select id="o-splash" data-set="splash">${opt('open', 'Every time', s.splash)}${opt('day', 'Once a day', s.splash)}${opt('off', 'Never', s.splash)}</select></div>${s.splash === 'off' ? '' : `<div class="set"><span id="skyl"><b>Scene</b></span><div class="skies" role="radiogroup" aria-labelledby="skyl">${[['auto', 'Match the time'], ['dawn', 'Dawn'], ['day', 'Day'], ['dusk', 'Sunset'], ['night', 'Night']].map(([k, n]) => `<button role="radio" aria-checked="${s.sky === k}" data-a="sky:${k}">${k === 'auto' ? `<span class="halves">${scene('day')}${scene('night')}</span>` : scene(k)}<small>${n}</small></button>`).join('')}</div></div>${sw('word', 'Word of the day', 'A new Spanish word on the splash screen')}${sw('tap', 'Wait for a tap', 'Turn this off to go into the app after a few seconds')}<button class="b alt" style="margin-top:14px" data-a="splash">Preview the splash screen</button>`}
     <h2 class="gap">Progress</h2><p id="syncline" style="margin-top:8px">${syncText()}</p><button class="b alt" data-a="reset">Erase all progress</button>
-    <h2 class="gap">About</h2><div class="about"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><b>Spanish from zero</b><p>24 lessons, 23 categories and 55 verbs, from the first sound to telling a story.</p>${DEV}<small>Voices made with <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro</a></small><small>© ${new Date().getFullYear()} Omighty AI. Version ${VERSION}</small>${swc()?.controller ? '<button class="b alt" data-a="update">Check for updates</button>' : ''}</div></div>`;
+    <h2 class="gap">About</h2><div class="about"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><b>Spanish from zero</b><p>24 lessons, 24 categories and 55 verbs, from the first sound to telling a story.</p>${DEV}<small>Voices made with <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro</a></small><small>© ${new Date().getFullYear()} Omighty AI. Version ${VERSION}</small>${swc()?.controller ? '<button class="b alt" data-a="update">Check for updates</button>' : ''}</div></div>`;
   }
 };
 const mode = ([k, n, s], a, main) => `<button class="mode ${main ? 'main' : ''}" data-a="${a}">${pic('m-' + k)}<span><b>${n}</b><small>${s}</small></span></button>`;
@@ -538,9 +549,10 @@ const lessonPage = l => {
 };
 const topicPage = t => {
   title('Category'); const k = known(t);
-  return `<section class="thead">${pic(t.id)}<div><h2>${esc(t.title)}</h2><p>${esc(t.sum)}</p><div class="bar"><i style="width:${pct(k, t.words.length)}%"></i></div><p class="m sm">${k} of ${t.words.length} words learned</p></div></section><div class="pad"><div class="modes">${MODES.map((m, i) => mode(m, `set:${m[0]}:${t.id}`, !i)).join('')}</div>
-  <h2 class="gap">Conversation</h2><div style="margin-top:12px;max-width:680px">${talk(t.talk, 'Conversation: ' + t.title)}</div>
-  <div data-q="Phrases: ${esc(t.title)}"><div class="row sp gap" style="margin-bottom:8px"><h2>Useful phrases</h2>${playBtn('Play all')}</div><div class="two">${t.phrases.map(p => exRow(p)).join('')}</div></div>
+  return `<section class="thead">${pic(t.id)}<div><h2>${esc(t.title)}</h2><p>${esc(t.sum)}</p><div class="bar"><i style="width:${pct(k, t.words.length)}%"></i></div><p class="m sm">${k} of ${t.words.length} words learned</p></div></section><div class="pad"><div class="modes">${(t.qa.length ? [MODES[0], REPLY, ...MODES.slice(1)] : MODES).map((m, i) => mode(m, `set:${m[0]}:${t.id}`, !i)).join('')}</div>
+  ${t.lat ? `<div class="set" style="margin-top:14px"><label for="o-lat">Latin American accent here<small>How it sounds at most taco trucks. Turn it off to use your usual accent.</small></label><button class="sw" id="o-lat" role="switch" aria-checked="${!!S.set.lat}" data-a="sw:lat"></button></div>` : ''}
+  <h2 class="gap">${t.talks.length > 1 ? 'Conversations' : 'Conversation'}</h2><div style="margin-top:12px;max-width:680px">${t.talks.map(k => `${k.name ? `<h3 class="part">${esc(k.name)}</h3>` : ''}${talk(k.list, 'Conversation: ' + (k.name || t.title))}`).join('')}</div>
+  <div data-q="Phrases: ${esc(t.title)}"><div class="row sp gap" style="margin-bottom:8px"><h2>Useful phrases</h2>${playBtn('Play all')}</div>${[...new Set(t.phrases.map(p => p.sec))].map(s => `${s ? `<h3 class="part">${esc(s)}</h3>` : ''}<div class="two">${t.phrases.filter(p => p.sec === s).map(p => exRow(p)).join('')}</div>`).join('')}</div>
   <div data-q="Words: ${esc(t.title)}"><div class="row sp gap" style="margin-bottom:8px"><h2>Words</h2>${playBtn('Play all')}</div><div class="two">${t.words.map(w => `<div class="ex word">${sayBtn(w.first)}<div><b lang="es">${esc(w.es)}</b><small>${esc(w.en)}</small></div>${(S.items[w.id]?.[0] || 0) >= 1 ? `<span class="known" role="img" aria-label="learned">${ic('check')}</span>` : ''}</div>`).join('')}</div></div></div>`;
 };
 const findWords = q => { const f = flat(q), all = T.flatMap(t => [...t.words, ...t.phrases].map(w => ({ ...w, t })));
@@ -653,7 +665,7 @@ const openSplash = preview => {
   e.classList.remove('out'); e.hidden = false; splashSeen = false; for (const q of ['#dock', '#top', '#main', '#player']) $(q).inert = true;
   $('#sp-cat').innerHTML = CAT;
   $('#sp-hi').textContent = h >= 5 && h < 12 ? '¡Buenos días!' : h >= 12 && h < 20 ? '¡Buenas tardes!' : '¡Buenas noches!';
-  $('#sp-w').textContent = used ? `Welcome back. Week ${week().n} of 12, ${plural(n, 'tile')} glazed.` : '24 lessons, 23 categories and 55 verbs';
+  $('#sp-w').textContent = used ? `Welcome back. Week ${week().n} of 12, ${plural(n, 'tile')} glazed.` : '24 lessons, 24 categories and 55 verbs';
   $('#sp-word').hidden = !S.set.word; $('#sp-word').innerHTML = `${sayBtn(w.first)}<span><small>Word of the day</small><b lang="es">${esc(w.first)}</b><small>${esc(w.en)}</small></span>`;
   $('#sp-go').textContent = S.set.tap ? 'Tap to enter' : 'Opening the app'; $('#sp-k').textContent = S.set.tap ? 'or press Enter' : 'or tap to skip';
   if (matchMedia('(hover:hover)').matches) $('#sp-go').focus({ preventScroll: true }); clearTimeout(splashT); if (!S.set.tap) splashT = setTimeout(closeSplash, 3600);
