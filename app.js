@@ -134,6 +134,14 @@ const clip = async (text, who) => {
   for (const s of [who, other(who)]) { const lens = idx.files[s][g][1]; if (!lens[i]) continue; try { const b = await pack(s, g), at = lens.slice(0, i).reduce((x, y) => x + y, 0); return new Blob([b.slice(at, at + lens[i])], { type: 'audio/mpeg' }); } catch (e) {} }
   return null;
 };
+/* ---------- updates of the installed web app: look for one at every return to the app, and reload once nothing is in progress ---------- */
+const swc = () => { try { return window.caches && navigator.serviceWorker || null; } catch (e) { return null; } };
+let newer = false;
+const applyUpdate = () => { if (newer && !run && !card && !pl?.on && !$('#sheet').open) { newer = false; push(); location.reload(); } };
+if (swc()) {
+  let had = !!swc().controller; swc().addEventListener('controllerchange', () => { if (!had) { had = true; return; } newer = true; applyUpdate(); if (newer) toast('An update is ready. It loads when you finish here.'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; applyUpdate(); swc().getRegistration().then(g => g?.update()).catch(() => {}); });
+}
 const packMB = () => Math.round(Object.values(idx.files[S.set.speaker]).reduce((n, f) => n + f[1].reduce((x, y) => x + y, 0), 0) / 1e6);
 /* tells Settings whether this device already holds every recording for the current voice */
 const audioSaved = async () => { await idxReady; if (!idx || !$('#dl')) return; const have = new Set((await (await caches.open('spanish-audio')).keys()).map(r => r.url.split('/').pop())), l = $('#dlline'), b = $('#dl'); if (b && !b.disabled && Object.values(idx.files[S.set.speaker]).every(f => have.has(f[0]))) { l.textContent = `${SPEAKERS[S.set.speaker][0]}'s audio is saved, so it works offline.`; b.textContent = 'Saved'; b.disabled = true; } };
@@ -423,7 +431,7 @@ const weekTasks = w => [
   ...w.topics.map(t => { const n = Math.min(15, S.topics[t] || 0); return [n >= 15, `Practise ${esc(topic(t).title.toLowerCase())}`, 'topic:' + t, `${n}/15 right`]; }),
   ...(w.extra ? [w.extra[0] === 't' ? [(S.tests[w.extra[1]] || 0) >= 80, `Pass the stage ${w.extra[1]} test`, 'test:' + w.extra[1], S.tests[w.extra[1]] ? S.tests[w.extra[1]] + '%' : ''] : [(S.drills[w.extra] || 0) >= 12, `Score 12 in ${DRILL[w.extra].name}`, 'drill:' + w.extra, `best ${S.drills[w.extra] || 0}`]] : [])
 ];
-const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.5';
+const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.5.1';
 /* on an iPhone, outside the installed app: how to put it on the Home Screen */
 const installCard = () => { let off = false; try { off = localStorage.getItem('spanish_zero_install') === 'off'; } catch (e) {} return IOS && !INSTALLED && !window.claude && !off ? `<aside class="install"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><div><b>Put this on your Home Screen</b><p>Tap Share ${ic('share')}, then Add to Home Screen. Do it before you start, because the app keeps its own progress.</p></div><button class="x" data-a="noinstall" aria-label="Hide this">${ic('x')}</button></aside>` : ''; };
 const pages = {
@@ -471,10 +479,10 @@ const pages = {
   },
   options() {
     title('Settings'); const s = S.set, opt = (v, l, c) => `<option value="${v}" ${String(c) === String(v) ? 'selected' : ''}>${l}</option>`, sw = (k, l, d) => `<div class="set"><label for="o-${k}">${l}<small>${d}</small></label><button class="sw" id="o-${k}" role="switch" aria-checked="${!!s[k]}" data-a="sw:${k}"></button></div>`;
-    return `<div class="pad" style="max-width:720px"><h2>Sound</h2><button class="link" data-a="voices">${ic('say')}<span><b>Voice and accent</b><small>${esc(voiceName())}</small></span>${ic('go')}</button><p class="m sm">You can also press and hold, or right-click, any speaker icon or blue word.</p>${sw('auto', 'Play audio automatically', 'Say Spanish answers aloud as you practise')}${window.caches && navigator.serviceWorker?.controller ? `<div class="set"><span><b>Keep all audio on this device</b><small id="dlline">What you have already played works offline. This saves the rest, about ${idx ? packMB() : 28} MB.</small></span><button class="b alt" id="dl" data-a="getaudio">Download</button></div>` : ''}    <h2 class="gap">Learning</h2><div class="set"><label for="o-goal">Daily goal</label><select id="o-goal" data-set="goal">${[10, 20, 40, 80].map(n => opt(n, n + ' answers', s.goal)).join('')}</select></div>${sw('vos', 'Practise vosotros', 'The "you all" form used in Spain')}
+    return `<div class="pad" style="max-width:720px"><h2>Sound</h2><button class="link" data-a="voices">${ic('say')}<span><b>Voice and accent</b><small>${esc(voiceName())}</small></span>${ic('go')}</button><p class="m sm">You can also press and hold, or right-click, any speaker icon or blue word.</p>${sw('auto', 'Play audio automatically', 'Say Spanish answers aloud as you practise')}${swc()?.controller ? `<div class="set"><span><b>Keep all audio on this device</b><small id="dlline">What you have already played works offline. This saves the rest, about ${idx ? packMB() : 28} MB.</small></span><button class="b alt" id="dl" data-a="getaudio">Download</button></div>` : ''}    <h2 class="gap">Learning</h2><div class="set"><label for="o-goal">Daily goal</label><select id="o-goal" data-set="goal">${[10, 20, 40, 80].map(n => opt(n, n + ' answers', s.goal)).join('')}</select></div>${sw('vos', 'Practise vosotros', 'The "you all" form used in Spain')}
     <h2 class="gap">Splash screen</h2><div class="set"><label for="o-splash">Show it</label><select id="o-splash" data-set="splash">${opt('open', 'Every time', s.splash)}${opt('day', 'Once a day', s.splash)}${opt('off', 'Never', s.splash)}</select></div>${s.splash === 'off' ? '' : `<div class="set"><span id="skyl"><b>Scene</b></span><div class="skies" role="radiogroup" aria-labelledby="skyl">${[['auto', 'Match the time'], ['dawn', 'Dawn'], ['day', 'Day'], ['dusk', 'Sunset'], ['night', 'Night']].map(([k, n]) => `<button role="radio" aria-checked="${s.sky === k}" data-a="sky:${k}">${k === 'auto' ? `<span class="halves">${scene('day')}${scene('night')}</span>` : scene(k)}<small>${n}</small></button>`).join('')}</div></div>${sw('word', 'Word of the day', 'A new Spanish word on the splash screen')}${sw('tap', 'Wait for a tap', 'Turn this off to go into the app after a few seconds')}<button class="b alt" style="margin-top:14px" data-a="splash">Preview the splash screen</button>`}
     <h2 class="gap">Progress</h2><p id="syncline" style="margin-top:8px">${syncText()}</p><button class="b alt" data-a="reset">Erase all progress</button>
-    <h2 class="gap">About</h2><div class="about"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><b>Spanish from zero</b><p>24 lessons, 23 categories and 55 verbs, from the first sound to telling a story.</p>${DEV}<small>Voices made with <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro</a></small><small>© ${new Date().getFullYear()} Omighty AI. Version ${VERSION}</small></div></div>`;
+    <h2 class="gap">About</h2><div class="about"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><b>Spanish from zero</b><p>24 lessons, 23 categories and 55 verbs, from the first sound to telling a story.</p>${DEV}<small>Voices made with <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro</a></small><small>© ${new Date().getFullYear()} Omighty AI. Version ${VERSION}</small>${swc()?.controller ? '<button class="b alt" data-a="update">Check for updates</button>' : ''}</div></div>`;
   }
 };
 const mode = ([, n, s, i], a, main) => `<button class="mode ${main ? 'main' : ''}" data-a="${a}">${ic(i)}<b>${n}</b><small>${s}</small></button>`;
@@ -517,7 +525,7 @@ $$('#dock button').forEach(b => b.dataset.a === 'tab:' + r.tab ? b.setAttribute(
   const st = streak(), due = dueIds().length; $('#pills').innerHTML = (st ? `<span class="pill hot">${plural(st, 'day')}<span class="long">in a row</span></span>` : '') + (due && r.page !== 'plan' ? `<button class="pill" data-a="review">${due} due</button>` : '');
   if (r.page === 'words') findWords(''); if (r.page === 'verbs') verbTable(VERBS[0].inf);
   scrollTo(0, keep ? y : 0); drawPl();
-  if ($('#dl')) audioSaved().catch(() => {});
+  applyUpdate(); if ($('#dl')) audioSaved().catch(() => {});
   if (!chosen && !document.hidden && (r.up === 'lessons' || r.up === 'topics')) idxReady.then(() => { const e = $('#main .say'); if (e) fetchFor([[e.dataset.t, 'A']]); });
 };
 const go = h => { if (location.hash === '#' + h) render(); else location.hash = h; };
@@ -543,6 +551,7 @@ const A = {
   getaudio: async (_, e) => { await idxReady; if (!idx) return toast('The audio list could not be loaded. Check your connection.'); e.disabled = true; const fs = Object.values(idx.files[S.set.speaker]).map(f => f[0]); let n = 0, bad = 0; const line = t => { const l = $('#dlline'); if (l) l.textContent = t; };
     const go = async () => { while (fs.length) { const f = fs.pop(); try { const r = await fetch('audio/' + f); if (!r.ok) throw 0; await r.arrayBuffer(); n++; } catch (x) { bad++; } line(`${n} of ${n + bad + fs.length} parts saved`); } };
     await Promise.all([go(), go(), go()]); line(bad ? `${n} parts saved, ${bad} did not download. Try again on a better connection.` : `${SPEAKERS[S.set.speaker][0]}'s audio is saved. The whole app now works offline.`); const b = $('#dl'); if (b) { b.disabled = !bad; b.textContent = bad ? 'Try again' : 'Saved'; } },
+  update: async (_, e) => { e.disabled = true; e.textContent = 'Checking…'; let found = false; try { const g = await swc().getRegistration(); await g.update(); found = !!(newer || g.installing || g.waiting); toast(found ? 'Update found. The app will reload in a moment.' : `You have the latest version, ${VERSION}.`); } catch (x) { toast('Could not check. Are you online?'); } if (!found) { e.disabled = false; e.textContent = 'Check for updates'; } },
   noinstall: (_, e) => { try { localStorage.setItem('spanish_zero_install', 'off'); } catch (x) {} e.closest('.install').remove(); },
   unhide: (_, e) => e.classList.remove('hid'),
   scroll: id => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }),

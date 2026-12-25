@@ -1,6 +1,6 @@
 /* Keeps the whole app on the device so it opens without a connection.
    Change VERSION whenever any file changes: devices then fetch the new files together and use them the next time the app opens. */
-const VERSION = '1c59393dbd';
+const VERSION = 'e5d76b0467';
 const CACHE = 'spanish-from-zero-' + VERSION;
 /* Recorded audio is kept as it is played, and survives updates because every audio file has its own name. */
 const AUDIO = 'spanish-audio';
@@ -10,7 +10,12 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('spanish-from-zero-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    const old = (await caches.keys()).filter(k => k.startsWith('spanish-from-zero-') && k !== CACHE);
+    await Promise.all(old.map(k => caches.delete(k))); await self.clients.claim();
+    /* Versions 1.4 and 1.5 can't reload themselves after an update, so do it for them. Later versions do it in app.js. */
+    if (old.some(k => /f75a88dfd4|1c59393dbd/.test(k))) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+  })());
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
