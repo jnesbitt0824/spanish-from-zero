@@ -32,7 +32,7 @@ const WEEKS = [
 
 /* ---------- saved progress ---------- */
 const KEY = 'spanish_zero_v1';
-const fresh = () => ({ v: 1, epoch: 0, items: {}, lessons: {}, tests: {}, topics: {}, drills: {}, days: {}, skills: {}, set: { voice: 'es-ES', speaker: 'dora', audio: 1, rate: .9, vos: true, goal: 20, auto: true, splash: 'open', sky: 'auto', tap: true, word: true }, setAt: 0 });
+const fresh = () => ({ v: 1, epoch: 0, items: {}, lessons: {}, tests: {}, topics: {}, drills: {}, days: {}, skills: {}, set: { voice: 'es-ES', speaker: 'dora', audio: 1, rate: .9, vos: true, goal: 20, auto: true, chime: true, splash: 'open', sky: 'auto', tap: true, word: true }, setAt: 0 });
 let S = fresh();
 const adopt = o => { const f = fresh(); if (!o || typeof o !== 'object') return f; const s = { ...f.set, ...o.set }; /* saved before the app had its own voices: start on the new default accent */ if (o.set && !o.set.audio) s.voice = f.set.voice; return { ...f, ...o, set: s }; };
 try { S = adopt(JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
@@ -154,6 +154,18 @@ const playClip = (blob, rate) => new Promise(done => {
   const url = URL.createObjectURL(blob), end = ok => { if (auStop !== end) return; auStop = null; au.onended = au.onerror = null; au.pause(); URL.revokeObjectURL(url); done(ok); };
   auStop = end; au.src = url; au.defaultPlaybackRate = au.playbackRate = rate; au.onended = () => end(true); au.onerror = () => end(false); au.play().catch(() => end(false));
 });
+/* ---------- answer chimes, made in code and played through the same player as the voice, so they are heard wherever the voice is ---------- */
+const bell = (notes, len, vol) => { /* notes: [start in seconds, pitch in Hz, how fast it fades, softness of the overtones] */
+  const sr = 24000, n = Math.round(len * sr), x = new Float32Array(n);
+  for (const [at, hz, fade, over] of notes) for (let i = Math.round(at * sr); i < n; i++) { const t = i / sr - at, w = 2 * Math.PI * hz * t; x[i] += Math.min(1, t / .006) * (Math.sin(w) * Math.exp(-t * fade) + over * Math.sin(2 * w) * Math.exp(-t * fade * 1.8) + over * .5 * Math.sin(3 * w) * Math.exp(-t * fade * 3)); }
+  const top = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0), b = new DataView(new ArrayBuffer(44 + n * 2)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  s(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, x[i] / top * vol * Math.min(1, (n - i) / 1200) * 32767, true);
+  return new Blob([b], { type: 'audio/wav' });
+};
+const CHIME = { right: bell([[0, 783.99, 7, .3], [.11, 1174.66, 6, .3]], .62, .34), wrong: bell([[0, 329.63, 9, .22], [.14, 261.63, 8, .22]], .55, .4) };
+/* resolves true if nothing else has started playing meanwhile */
+const chime = ok => { if (!S.set.chime) return Promise.resolve(true); hush(); const my = seq; return playClip(CHIME[ok ? 'right' : 'wrong'], 1).then(() => my === seq); };
 const useClaude = () => !synth || (synth.getVoices().length > 0 && !voices.length) || (!!tts && chosen.startsWith('claude:'));
 const say = (text, { slow = false, who = 'A' } = {}) => new Promise(done => {
   text = clean(text); const my = ++seq, rate = S.set.rate * (slow ? .7 : 1);
@@ -360,13 +372,14 @@ const answer = (ok, note) => {
   if (x.id) grade(x.id, ok, x.skill); else { S.days[day()] = (S.days[day()] || 0) + 1; if (x.skill) S.skills[x.skill] = ((S.skills[x.skill] || '') + +ok).slice(-50); save(); }
   if (ok && !x.again) r.good++; if (!ok && !x.again) r.miss.push(x);
   $$('.opt,.tok,#ans,#chk,[data-a=built]').forEach(e => e.disabled = true);
+  const rung = chime(ok);
   if (r.secs) { setTimeout(() => { if (run === r) { r.i++; if (!r.list[r.i]) r.list.push(r.more()); show(); } }, ok ? 260 : 1100); return; }
   if (!ok && !x.again && !r.graded) r.list.push({ ...x, state: null, again: true, ...(x.kind === 'mc' ? (o => ({ opts: o, ans: o.indexOf(x.opts[x.ans]) }))(shuf(x.opts)) : {}) });
   const say1 = x.after || (x.listen ? '' : x.audio);
   const sol = x.rich ? inl(x.sol) : esc(x.sol), en = x.en && !x.q?.includes(x.en) && x.en !== x.sol ? esc(x.en) : '';
   $('#fb').innerHTML = `<div class="fb ${ok ? 'r' : ''}"><h3>${ok ? one(['¡Muy bien!', '¡Correcto!', '¡Eso es!', '¡Perfecto!']) : x.kind === 'build' ? 'Compare with the model' : 'Not quite'}</h3>${note ? `<p>${esc(note)}</p>` : ''}${!ok || x.listen || note || x.kind === 'build' ? `<div class="row" style="flex-wrap:nowrap;margin-bottom:8px">${say1 || x.listen ? sayBtn(say1 || x.listen) : ''}<div>${x.listen && x.kind === 'mc' ? `<b lang="es">${esc(x.listen)}</b><br>` : ''}<b>${sol}</b>${en ? `<br>${en}` : ''}</div></div>` : ''}${x.why ? `<p>${inl(x.why)}</p>` : ''}<button class="b full" data-a="next">Continue</button></div>`;
   const n = $('[data-a=next]'); n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' });
-  if (say1 && S.set.auto) say(say1);
+  if (say1 && S.set.auto) rung.then(go => { if (go && run === r && cur() === x) say(say1); });
 };
 const finish = () => {
   const r = run; if (!r) return; clearInterval(r.tick); hush();
@@ -431,7 +444,7 @@ const weekTasks = w => [
   ...w.topics.map(t => { const n = Math.min(15, S.topics[t] || 0); return [n >= 15, `Practise ${esc(topic(t).title.toLowerCase())}`, 'topic:' + t, `${n}/15 right`]; }),
   ...(w.extra ? [w.extra[0] === 't' ? [(S.tests[w.extra[1]] || 0) >= 80, `Pass the stage ${w.extra[1]} test`, 'test:' + w.extra[1], S.tests[w.extra[1]] ? S.tests[w.extra[1]] + '%' : ''] : [(S.drills[w.extra] || 0) >= 12, `Score 12 in ${DRILL[w.extra].name}`, 'drill:' + w.extra, `best ${S.drills[w.extra] || 0}`]] : [])
 ];
-const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.6.2';
+const DEV = '<div class="devtag"><i></i>Developed by <b>Omighty AI</b></div>', VERSION = '1.7';
 /* on an iPhone, outside the installed app: how to put it on the Home Screen */
 const installCard = () => { let off = false; try { off = localStorage.getItem('spanish_zero_install') === 'off'; } catch (e) {} return IOS && !INSTALLED && !window.claude && !off ? `<aside class="install"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><div><b>Put this on your Home Screen</b><p>Tap Share ${ic('share')}, then Add to Home Screen. Do it before you start, because the app keeps its own progress.</p></div><button class="x" data-a="noinstall" aria-label="Hide this">${ic('x')}</button></aside>` : ''; };
 const pages = {
@@ -479,7 +492,7 @@ const pages = {
   },
   options() {
     title('Settings'); const s = S.set, opt = (v, l, c) => `<option value="${v}" ${String(c) === String(v) ? 'selected' : ''}>${l}</option>`, sw = (k, l, d) => `<div class="set"><label for="o-${k}">${l}<small>${d}</small></label><button class="sw" id="o-${k}" role="switch" aria-checked="${!!s[k]}" data-a="sw:${k}"></button></div>`;
-    return `<div class="pad" style="max-width:720px"><h2>Sound</h2><button class="link" data-a="voices">${ic('say')}<span><b>Voice and accent</b><small>${esc(voiceName())}</small></span>${ic('go')}</button><p class="m sm">You can also press and hold, or right-click, any speaker icon or blue word.</p>${sw('auto', 'Play audio automatically', 'Say Spanish answers aloud as you practise')}${swc()?.controller ? `<div class="set"><span><b>Keep all audio on this device</b><small id="dlline">What you have already played works offline. This saves the rest, about ${idx ? packMB() : 28} MB.</small></span><button class="b alt" id="dl" data-a="getaudio">Download</button></div>` : ''}    <h2 class="gap">Learning</h2><div class="set"><label for="o-goal">Daily goal</label><select id="o-goal" data-set="goal">${[10, 20, 40, 80].map(n => opt(n, n + ' answers', s.goal)).join('')}</select></div>${sw('vos', 'Practise vosotros', 'The "you all" form used in Spain')}
+    return `<div class="pad" style="max-width:720px"><h2>Sound</h2><button class="link" data-a="voices">${ic('say')}<span><b>Voice and accent</b><small>${esc(voiceName())}</small></span>${ic('go')}</button><p class="m sm">You can also press and hold, or right-click, any speaker icon or blue word.</p>${sw('auto', 'Play audio automatically', 'Say Spanish answers aloud as you practise')}${sw('chime', 'Answer chimes', 'A short sound for right and wrong answers')}${swc()?.controller ? `<div class="set"><span><b>Keep all audio on this device</b><small id="dlline">What you have already played works offline. This saves the rest, about ${idx ? packMB() : 28} MB.</small></span><button class="b alt" id="dl" data-a="getaudio">Download</button></div>` : ''}    <h2 class="gap">Learning</h2><div class="set"><label for="o-goal">Daily goal</label><select id="o-goal" data-set="goal">${[10, 20, 40, 80].map(n => opt(n, n + ' answers', s.goal)).join('')}</select></div>${sw('vos', 'Practise vosotros', 'The "you all" form used in Spain')}
     <h2 class="gap">Splash screen</h2><div class="set"><label for="o-splash">Show it</label><select id="o-splash" data-set="splash">${opt('open', 'Every time', s.splash)}${opt('day', 'Once a day', s.splash)}${opt('off', 'Never', s.splash)}</select></div>${s.splash === 'off' ? '' : `<div class="set"><span id="skyl"><b>Scene</b></span><div class="skies" role="radiogroup" aria-labelledby="skyl">${[['auto', 'Match the time'], ['dawn', 'Dawn'], ['day', 'Day'], ['dusk', 'Sunset'], ['night', 'Night']].map(([k, n]) => `<button role="radio" aria-checked="${s.sky === k}" data-a="sky:${k}">${k === 'auto' ? `<span class="halves">${scene('day')}${scene('night')}</span>` : scene(k)}<small>${n}</small></button>`).join('')}</div></div>${sw('word', 'Word of the day', 'A new Spanish word on the splash screen')}${sw('tap', 'Wait for a tap', 'Turn this off to go into the app after a few seconds')}<button class="b alt" style="margin-top:14px" data-a="splash">Preview the splash screen</button>`}
     <h2 class="gap">Progress</h2><p id="syncline" style="margin-top:8px">${syncText()}</p><button class="b alt" data-a="reset">Erase all progress</button>
     <h2 class="gap">About</h2><div class="about"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#enye"/></svg><b>Spanish from zero</b><p>24 lessons, 23 categories and 55 verbs, from the first sound to telling a story.</p>${DEV}<small>Voices made with <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro</a></small><small>© ${new Date().getFullYear()} Omighty AI. Version ${VERSION}</small>${swc()?.controller ? '<button class="b alt" data-a="update">Check for updates</button>' : ''}</div></div>`;
@@ -571,7 +584,7 @@ const A = {
   flip: (_, e) => { card.f = !card.f; e.classList.toggle('f', card.f); $$('.face', e).forEach((f, i) => f.setAttribute('aria-hidden', card.f ? i === 0 : i === 1)); if (card.f && rev && S.set.auto) say(card.list[card.i].es); },
   cardsay: () => say(card.list[card.i].es), rev: () => { rev = !rev; showCard(); },
   rate: ok => { const w = card.list[card.i]; ok = ok === '1'; grade(w.id, ok, w.id[0] === 'w' ? 'vocab' : 'phrases'); ok ? card.ok++ : card.no++; card.i++; showCard(); },
-  sw: (k, e) => { S.set[k] = !S.set[k]; S.setAt = Date.now(); save(); e.setAttribute('aria-checked', S.set[k]); },
+  sw: (k, e) => { S.set[k] = !S.set[k]; S.setAt = Date.now(); save(); e.setAttribute('aria-checked', S.set[k]); if (k === 'chime') chime(true); },
   reset: (_, e) => { if (Date.now() - sure > 6000) { sure = Date.now(); e.textContent = 'Press again to erase everything'; return; } const set = S.set, ep = Date.now(); S = fresh(); S.set = set; S.epoch = ep; S.setAt = ep; sure = 0; save(); render(); toast('Progress erased.'); }
 };
 const SPOT = '[data-a=say],[data-a=listen],[data-a=cardsay],[data-a=play]';
